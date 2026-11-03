@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/javded-itres/mikrollm/internal/domain"
+	"github.com/javded-itres/mikrollm/internal/metrics"
 	"github.com/javded-itres/mikrollm/internal/ports"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -172,6 +173,20 @@ func (s *Service) AllowRPM(k domain.APIKey) bool {
 	return true
 }
 
+// RPMUsed is how many requests this key has spent in the open one-minute window.
+func (s *Service) RPMUsed(id int64) int {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := s.buckets[id]
+	if b == nil || time.Since(b.window) >= time.Minute {
+		return 0
+	}
+	return b.count
+}
+
 var errAuth = &authError{"unauthorized"}
 
 type authError struct{ s string }
@@ -213,6 +228,7 @@ func (s *Service) LoginBlocked(ip string) bool {
 }
 
 func (s *Service) RecordLogin(ip string, ok bool) {
+	metrics.RecordAdminLogin(ok)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pruneFailsLocked()

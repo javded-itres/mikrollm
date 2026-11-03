@@ -82,9 +82,8 @@ func New(cfg Config) (*App, error) {
 		bootstrapLocalOllama(st, checker)
 	}
 	collector := metrics.RegisterCollector()
-	// metrics.Store — обёртка, которая считает запросы к бэкенду.
-	st2 := metrics.NewStore(st, metrics.RecordRequest)
-	collector.SetDeps(st, nil)
+	st2 := metrics.NewStore(st)
+	collector.SetDeps(metrics.Deps{Store: st, Health: checker, Version: cfg.Version})
 	go func() {
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
@@ -100,13 +99,13 @@ func New(cfg Config) (*App, error) {
 	px := proxy.New(st2, checker, keys, nil)
 	queues := queue.New(st2, px, queue.LimitsFromEnv())
 	px.SetQueue(queues)
-	collector.SetDeps(st, queues)
 	go queues.Loop(context.Background())
 	hubc := hubclient.New(st, keys, cfg.Listen)
 	secret := newRelaySecret()
 	px.SetHubRelay(secret)
 	px.SetHubDial(hubc)
 	checker.SetHub(hubc)
+	collector.SetDeps(metrics.Deps{Store: st, Queue: queues, Health: checker, Auth: keys, Hub: hubc, Version: cfg.Version})
 	hubc.RelaySecret = secret
 	ui := admin.New(admin.Deps{
 		Store: st, Health: checker, Auth: keys, Host: hosts, Jobs: tracker, Chat: px, Queues: queues, Hub: hubc,
@@ -139,16 +138,16 @@ func New(cfg Config) (*App, error) {
 	a2aproxy.New(st, mcpSrv.Allow, hubc.URL).Mount(mux)
 	a2aproxy.MountGroups(mux, st)
 
-	mux.HandleFunc("GET /metrics", metricsHandler(keys))
+	mux.HandleFunc("GET /metrics", metricsHandler(keys, collector))
 
 	hubc.Handler = mux
 	ctx, stop := context.WithCancel(context.Background())
 	go hubc.Loop(ctx)
 
-	return &App{Handler: logRequests(secureHeaders(limitBody(mux))), Store: st, stop: stop}, nil
+	return &App{Handler: metrics.HTTP(logRequests(secureHeaders(limitBody(mux)))), Store: st, stop: stop}, nil
 }
 
-func metricsHandler(keys *auth.Service) http.HandlerFunc {
+func metricsHandler(keys *auth.Service, c *metrics.Collector) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !keys.ValidMCP(auth.Bearer(r)) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="MikroLLM metrics"`)
@@ -157,7 +156,7 @@ func metricsHandler(keys *auth.Service) http.HandlerFunc {
 			_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
 			return
 		}
-		metrics.Handler().ServeHTTP(w, r)
+		c.ServeHTTP(w, r)
 	}
 }
 
@@ -166,26 +165,15 @@ func isLocalSeed(s string) bool {
 	return s == "local" || s == "desktop"
 }
 
-func isEmptySeed(s string) bool {
-	s = strings.ToLower(strings.TrimSpace(s))
-	return s == "none" || s == "mobile" || s == "ios" || s == "android"
-}
-
 func seedBackends(cfg Config) []domain.Backend {
-	if isEmptySeed(cfg.Seed) {
+	if !isLocalSeed(cfg.Seed) {
 		return nil
 	}
-	if isLocalSeed(cfg.Seed) {
-		u := strings.TrimSpace(cfg.SeedOllamaURL)
-		if u == "" {
-			u = "http://127.0.0.1:11434"
-		}
-		return []domain.Backend{{Name: "ollama", BaseURL: u, Weight: 1, Kind: domain.KindOllama, Enabled: true}}
+	u := strings.TrimSpace(cfg.SeedOllamaURL)
+	if u == "" {
+		u = "http://127.0.0.1:11434"
 	}
-	return []domain.Backend{
-		{Name: "mac-82", BaseURL: "http://192.168.88.82:11434", Weight: 1},
-		{Name: "mac-80", BaseURL: "http://192.168.88.80:11434", Weight: 1},
-	}
+	return []domain.Backend{{Name: "ollama", BaseURL: u, Weight: 1, Kind: domain.KindOllama, Enabled: true}}
 }
 
 func bootstrapLocalOllama(st *store.Store, h *health.Checker) {
@@ -297,7 +285,7 @@ func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		next.ServeHTTP(w, r)
-		if r.URL.Path != "/health" {
+		if r.URL.Path != "/health" && r.URL.Path != "/metrics" {
 			log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start).Truncate(time.Millisecond))
 		}
 	})

@@ -36,7 +36,7 @@ On first launch a dialog shows the **admin password**. Open Status in the WebVie
 | `ios/project.yml` | XcodeGen spec |
 | `ios/Mobile.xcframework` | bind output (gitignored) |
 
-Listen address is `127.0.0.1:4000`. `NSAllowsLocalNetworking` is on. Seed is `mobile` (no LAN `mac-80` hosts).
+Listen address is `127.0.0.1:4000`. `NSAllowsLocalNetworking` is on. Seed is `mobile`, so no backends are added.
 
 ## Limits (this slice)
 

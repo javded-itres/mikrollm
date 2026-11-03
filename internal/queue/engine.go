@@ -76,6 +76,14 @@ func New(st ports.QueueRepo, router Router, limits Limits) *Engine {
 	return e
 }
 
+// Limits returns the queue size limits (env defaults unless tests override them).
+func (e *Engine) Limits() Limits {
+	if e == nil {
+		return Limits{}
+	}
+	return e.limits
+}
+
 func (e *Engine) Lookup(alias string) (domain.Queue, bool) {
 	if e == nil || e.st == nil {
 		return domain.Queue{}, false

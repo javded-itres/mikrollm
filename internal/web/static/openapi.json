@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "MikroLLM API",
-    "version": "0.0.14",
+    "version": "0.0.16",
     "description": "OpenAI-совместимый шлюз MikroLLM.\n\nКлюч: `Authorization: Bearer sk-…` или `X-Api-Key: sk-…` (вкладка Ключи). Без ключа — 401, кроме `/health` и `/ready`.\n\n`model` — **alias шлюза** (в том числе `auto` у участника hub) или имя с бэкенда.\n\n- Чат: `POST /v1/chat/completions` (и Ollama `POST /api/chat`)\n- Эмбеддинги: `POST /v1/embeddings` и Ollama `POST /api/embed`\n- Решения Jev: `POST /v1/systemone`\n- Картинки: `POST /v1/images/generations`\n- Видео: `POST /v1/videos`, статус и файл — `GET /v1/videos/{id}` и `/content`\n- MCP (настройка шлюза, не чат): `POST /mcp` с токеном `mcp-…`"
   },
   "servers": [
@@ -50,6 +50,22 @@
             "description": "Нет здоровых бэкендов",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" }, "example": { "ok": false } } }
           }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Prometheus metrics",
+        "description": "Текст Prometheus. Авторизация — MCP-токен (`mcp-…`) или пароль админки, не ключ чата `sk-`. Состав метрик: [docs/metrics.md](https://github.com/javded-itres/mikrollm/blob/main/docs/metrics.md). Каталог OpenRouter не разворачивается в серию на каждую модель.",
+        "operationId": "metrics",
+        "security": [{ "mcpAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
     },

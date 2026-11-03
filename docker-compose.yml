@@ -34,7 +34,7 @@ name: mikrollm
 
 services:
   mikrollm:
-    image: ${MIKROLLM_IMAGE:-javded/mikrollm:v0.0.14}
+    image: ${MIKROLLM_IMAGE:-javded/mikrollm:v0.0.16}
     restart: unless-stopped
     ports:
       - "4000:4000"
@@ -44,7 +44,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       MIKROLLM_LISTEN: ":4000"
       MIKROLLM_DATA: "/data"
-      # пустой seed в этом бинаре подставляет LAN-хосты Ollama mac-80/mac-82
+      # none and an empty seed both leave the backend list empty
       MIKROLLM_SEED: none
     depends_on:
       - vllm

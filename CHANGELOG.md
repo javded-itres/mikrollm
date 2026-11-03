@@ -6,6 +6,10 @@ GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG
 
 ## Unreleased
 
+## 0.0.16 — 2026-11-03
+
+- A fresh data directory no longer inserts the LAN backends `mac-82` and `mac-80`. Add servers in **Status**. `-seed local` still adds Ollama at `http://127.0.0.1:11434`. An existing database is not changed.
+- **Metrics** (`GET /metrics`): same MCP bearer as `/mcp`. Adds HTTP traffic, backend probe and in-flight load, queue depth and limits, per-key RPM, hub, guardrails, A2A, and billing. Token and USD totals are SQLite counters (`mikrollm_usage_*`) and do not reset on restart. UTC windows are `mikrollm_billing_*` (`hour`, `day`, `all`). Grafana import: [docs/grafana/mikrollm.json](docs/grafana/mikrollm.json). [docs/metrics.md](docs/metrics.md)
 - Hub docs: keep the hub on `127.0.0.1:4090` and publish HTTPS only. Do not open port 4090. [docs/hub.md](docs/hub.md)
 - Hub job kind `decision` runs `POST /v1/systemone` on the node. The auto classifier uses it for nimble. A client call to a hub alias still returns 400. [docs/api.md](docs/api.md)
 - Admin **Models**: an alias is one line. Name, provider, servers, context, fallback, cache, load balancing, hub, and generation parameters open in a dialog. Catalog model actions open in a dialog too.

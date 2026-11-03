@@ -14,6 +14,7 @@
 |---|---|---|---|
 | GET | `/health` | нет | процесс жив |
 | GET | `/ready` | нет | есть хотя бы один живой бэкенд |
+| GET | `/metrics` | MCP-токен | текст Prometheus. [metrics.md](metrics.md) |
 | GET | `/v1/models` | ключ | список alias; `context_length` / `max_input_tokens` |
 | GET | `/v1/model/info` | ключ | как LiteLLM: `model_info.max_input_tokens` |
 | GET | `/model/info` | ключ | то же, без префикса `/v1` |

@@ -11,18 +11,21 @@ func hourKey(t time.Time) string {
 	return t.UTC().Truncate(time.Hour).Format(time.RFC3339)
 }
 
-func (s *Store) addBilling(ts time.Time, n, prompt, completion, cached int, cost, saved float64) {
+func (s *Store) addBilling(ts time.Time, n, prompt, completion, cached, cacheWrite int, bytesOut int64, cost, saved float64, errors int) {
 	_, _ = s.DB.Exec(`
-INSERT INTO billing_hour (hour, n, prompt_tokens, completion_tokens, cached_tokens, usage_cost, saved_usd)
-VALUES (?,?,?,?,?,?,?)
+INSERT INTO billing_hour (hour, n, prompt_tokens, completion_tokens, cached_tokens, cache_write_tokens, bytes_out, usage_cost, saved_usd, errors)
+VALUES (?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(hour) DO UPDATE SET
   n=n+excluded.n,
   prompt_tokens=prompt_tokens+excluded.prompt_tokens,
   completion_tokens=completion_tokens+excluded.completion_tokens,
   cached_tokens=cached_tokens+excluded.cached_tokens,
+  cache_write_tokens=cache_write_tokens+excluded.cache_write_tokens,
+  bytes_out=bytes_out+excluded.bytes_out,
   usage_cost=usage_cost+excluded.usage_cost,
-  saved_usd=saved_usd+excluded.saved_usd`,
-		hourKey(ts), n, prompt, completion, cached, cost, saved)
+  saved_usd=saved_usd+excluded.saved_usd,
+  errors=errors+excluded.errors`,
+		hourKey(ts), n, prompt, completion, cached, cacheWrite, bytesOut, cost, saved, errors)
 }
 
 func (s *Store) backfillBilling() {
@@ -70,7 +73,7 @@ func (s *Store) backfillBilling() {
 		if err != nil {
 			continue
 		}
-		s.addBilling(t, a.n, a.prompt, a.completion, a.cached, a.cost, a.saved)
+		s.addBilling(t, a.n, a.prompt, a.completion, a.cached, 0, 0, a.cost, a.saved, 0)
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/javded-itres/mikrollm/internal/grok"
 	"github.com/javded-itres/mikrollm/internal/guard"
 	"github.com/javded-itres/mikrollm/internal/hubclient"
+	"github.com/javded-itres/mikrollm/internal/metrics"
 	"github.com/javded-itres/mikrollm/internal/params"
 	"github.com/javded-itres/mikrollm/internal/ports"
 	"github.com/javded-itres/mikrollm/internal/promptcache"
@@ -88,6 +89,7 @@ func (p *Proxy) requireKey(w http.ResponseWriter, r *http.Request) (domain.APIKe
 		return domain.APIKey{}, false
 	}
 	if !rpmExempt(r) && !p.keys.AllowRPM(k) {
+		metrics.RecordRateLimited(k.Prefix)
 		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": map[string]any{"message": "rate limit", "type": "rate_limit"}})
 		return domain.APIKey{}, false
 	}
@@ -513,7 +515,7 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 		b, upstream, err := p.pick(model)
 		if err != nil {
 			lastStatus, lastMsg = http.StatusBadGateway, err.Error()
-			if next := p.fallbackOf(model); next != "" && !tried[next] {
+			if next, ok := p.takeFallback(model, tried); ok {
 				model = next
 				continue
 			}
@@ -530,6 +532,7 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 			pre := guard.Apply(body, policies, domain.GuardPre)
 			if pre.Block != nil {
 				p.st.Log(k.Prefix, requested, "guard", 400, 0, 0, domain.TokenUsage{})
+				metrics.RecordGuardrail(pre.Block.Policy)
 				w.Header().Set("X-MikroLLM-Guardrail", pre.Block.Policy)
 				writeJSON(w, http.StatusBadRequest, guard.WriteError(pre.Block.Policy, pre.Block.Kind, pre.Block.Message))
 				return "guard", "guard", 400, errors.New(pre.Block.Message)
@@ -613,7 +616,7 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 			p.health.Dec(b.ID)
 			p.st.Log(k.Prefix, model, b.Name, 502, time.Since(start), 0, domain.TokenUsage{})
 			lastStatus, lastMsg = http.StatusBadGateway, err.Error()
-			if next := p.fallbackOf(model); next != "" && !tried[next] {
+			if next, ok := p.takeFallback(model, tried); ok {
 				model = next
 				continue
 			}
@@ -628,7 +631,7 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 			p.st.Log(k.Prefix, model, b.Name, resp.StatusCode, time.Since(start), int64(len(errBody)), domain.TokenUsage{})
 			lastStatus, lastMsg = resp.StatusCode, strings.TrimSpace(string(errBody))
 			if isBillingError(resp.StatusCode, errBody) {
-				if next := p.fallbackOf(model); next != "" && !tried[next] {
+				if next, ok := p.takeFallback(model, tried); ok {
 					model = next
 					continue
 				}
@@ -646,6 +649,7 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 		p.health.Dec(b.ID)
 		if block != nil {
 			p.st.Log(k.Prefix, model, "guard", 400, time.Since(start), 0, domain.TokenUsage{})
+			metrics.RecordGuardrail(block.Policy)
 			w.Header().Set("X-MikroLLM-Guardrail", block.Policy)
 			writeJSON(w, http.StatusBadRequest, guard.WriteError(block.Policy, block.Kind, block.Message))
 			return "guard", "guard", 400, errors.New(block.Message)
@@ -738,6 +742,15 @@ func (p *Proxy) providerOf(b domain.Backend, model, upstream string) string {
 		return meta.Provider
 	}
 	return b.Label()
+}
+
+func (p *Proxy) takeFallback(from string, tried map[string]bool) (string, bool) {
+	next := p.fallbackOf(from)
+	if next == "" || tried[next] {
+		return "", false
+	}
+	metrics.RecordFallback(from, next)
+	return next, true
 }
 
 func (p *Proxy) fallbackOf(alias string) string {

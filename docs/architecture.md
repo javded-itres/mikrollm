@@ -11,6 +11,7 @@ internal/domain       entities (Backend, Model, APIKey, Job…)
 internal/ports        Store, Health, Auth, Host, Jobs, ChatGateway
 internal/store        SQLite (modernc.org/sqlite, no CGO)
 internal/health       poll Ollama / Ollama Cloud / OpenRouter / vLLM / LM Studio
+internal/metrics      Prometheus GET /metrics (gauges plus SQLite usage counters)
 internal/auth         bcrypt, cookie+CSRF, SHA-256 keys
 internal/host         pull / delete / load / unload by backend kind
 internal/ollama       Ollama HTTP (pull NDJSON, generate keep_alive)

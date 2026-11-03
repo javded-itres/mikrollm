@@ -69,4 +69,4 @@ No first-class installer. Use [WSL](https://learn.microsoft.com/windows/wsl) and
 
 ## From source instead
 
-[install-local.md](install-local.md) (`go run` / `make run`). That path still seeds the LAN demo hosts `mac-80` / `mac-82` unless you pass `-seed local`.
+[install-local.md](install-local.md) (`go run` / `make run`). That path adds no backends unless you pass `-seed local`.

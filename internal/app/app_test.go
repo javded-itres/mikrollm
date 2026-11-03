@@ -61,7 +61,7 @@ func TestSeedLocalConnectsOllama(t *testing.T) {
 }
 
 func TestEmptySeedsSkipLAN(t *testing.T) {
-	for _, seed := range []string{"none", "mobile", "ios", "android"} {
+	for _, seed := range []string{"", "none", "mobile", "ios", "android"} {
 		t.Run(seed, func(t *testing.T) {
 			t.Setenv("MIKROLLM_HUB_URL", "http://127.0.0.1:1")
 			a, err := New(Config{
@@ -77,6 +77,25 @@ func TestEmptySeedsSkipLAN(t *testing.T) {
 				t.Fatalf("backends %+v %v", bs, err)
 			}
 		})
+	}
+}
+
+func TestMetricsAuth(t *testing.T) {
+	a := testApp(t)
+	rec := httptest.NewRecorder()
+	a.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", rec.Code)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	req.Header.Set("Authorization", "Bearer "+testMCPToken)
+	rec = httptest.NewRecorder()
+	a.Handler.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "mikrollm_up 1") || !strings.Contains(rec.Body.String(), "mikrollm_build_info") {
+		t.Fatalf("metrics %d %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "mikrollm_http_requests_total") {
+		t.Fatal("http counter missing")
 	}
 }
 
@@ -191,6 +210,9 @@ func TestRefreshOpenRedirect(t *testing.T) {
 
 func TestAdminToggleBackend(t *testing.T) {
 	a := testApp(t)
+	if _, err := a.Store.UpsertBackend("ollama", "http://127.0.0.1:11434", true, 1, "ollama", ""); err != nil {
+		t.Fatal(err)
+	}
 	cookies := login(t, a)
 	page := httptest.NewRequest(http.MethodGet, "/admin", nil)
 	withCookies(page, cookies)

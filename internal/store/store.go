@@ -148,8 +148,34 @@ CREATE TABLE IF NOT EXISTS billing_hour (
   prompt_tokens INTEGER NOT NULL DEFAULT 0,
   completion_tokens INTEGER NOT NULL DEFAULT 0,
   cached_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  bytes_out INTEGER NOT NULL DEFAULT 0,
   usage_cost REAL NOT NULL DEFAULT 0,
-  saved_usd REAL NOT NULL DEFAULT 0
+  saved_usd REAL NOT NULL DEFAULT 0,
+  errors INTEGER NOT NULL DEFAULT 0
+);`); err != nil {
+		return err
+	}
+	_, _ = s.DB.Exec(`ALTER TABLE billing_hour ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.DB.Exec(`ALTER TABLE billing_hour ADD COLUMN bytes_out INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.DB.Exec(`ALTER TABLE billing_hour ADD COLUMN errors INTEGER NOT NULL DEFAULT 0`)
+	if _, err := s.DB.Exec(`
+CREATE TABLE IF NOT EXISTS billing_model (
+  model TEXT NOT NULL,
+  backend TEXT NOT NULL,
+  key_prefix TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  cached_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  bytes_out INTEGER NOT NULL DEFAULT 0,
+  usage_cost REAL NOT NULL DEFAULT 0,
+  saved_usd REAL NOT NULL DEFAULT 0,
+  prompt_usd REAL NOT NULL DEFAULT 0,
+  cache_discount REAL NOT NULL DEFAULT 0,
+  errors INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (model, backend, key_prefix)
 );`); err != nil {
 		return err
 	}
@@ -985,7 +1011,12 @@ func (s *Store) Log(prefix, model, backend string, status int, latency time.Dura
 		now.Format(time.RFC3339Nano), prefix, model, backend, status, latency.Milliseconds(), bytesOut,
 		u.PromptTokens, u.CompletionTokens, u.CachedTokens, u.CacheWriteTokens, u.Upstream, u.PromptUSD, disc, cost, saved)
 	_, _ = s.DB.Exec(`DELETE FROM request_log WHERE id NOT IN (SELECT id FROM request_log ORDER BY id DESC LIMIT 500)`)
-	s.addBilling(now, 1, u.PromptTokens, u.CompletionTokens, u.CachedTokens, cost, saved)
+	errN := 0
+	if status >= 400 {
+		errN = 1
+	}
+	s.addBilling(now, 1, u.PromptTokens, u.CompletionTokens, u.CachedTokens, u.CacheWriteTokens, bytesOut, cost, saved, errN)
+	s.addModelUsage(model, backend, prefix, u.PromptTokens, u.CompletionTokens, u.CachedTokens, u.CacheWriteTokens, bytesOut, cost, saved, u.PromptUSD, disc, errN)
 }
 
 func (s *Store) ListLogs(limit int) ([]RequestLog, error) {

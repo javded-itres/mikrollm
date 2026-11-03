@@ -36,7 +36,7 @@ open ios/MikroLLM.xcodeproj
 | `ios/project.yml` | спецификация XcodeGen |
 | `ios/Mobile.xcframework` | результат bind (не в git) |
 
-Слушаем `127.0.0.1:4000`. Включён `NSAllowsLocalNetworking`. Seed `mobile` (без LAN `mac-80`).
+Слушаем `127.0.0.1:4000`. Включён `NSAllowsLocalNetworking`. Seed `mobile`: бэкенды не добавляются.
 
 ## Ограничения этого шага
 

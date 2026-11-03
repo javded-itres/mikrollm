@@ -69,4 +69,4 @@ systemctl --user disable --now mikrollm.service
 
 ## Вместо этого — из исходников
 
-[install-local.md](install-local.md) (`go run` / `make run`). Там по умолчанию сеются LAN-хосты `mac-80` / `mac-82`, если не указать `-seed local`.
+[install-local.md](install-local.md) (`go run` / `make run`). Без `-seed local` бэкенды не добавляются.

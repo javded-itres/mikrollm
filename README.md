@@ -63,7 +63,7 @@ curl http://127.0.0.1:4000/v1/chat/completions \
   -d '{"model":"llama3.2","messages":[{"role":"user","content":"hello"}],"stream":false}'
 ```
 
-An empty data dir **seeds** two backends `mac-82` / `mac-80` at `192.168.88.80/82` on first start. If those are not your hosts, delete them in admin and add your own. Existing databases are not seeded.
+A new data dir starts with no backends. Add Ollama, vLLM, or LM Studio in **Status**. `-seed local` adds `ollama` at `http://127.0.0.1:11434` and connects its models. An existing database is left as it is.
 
 ## Where to install
 
@@ -95,7 +95,7 @@ An empty data dir **seeds** two backends `mac-82` / `mac-80` at `192.168.88.80/8
 
 | Flag | Env | Default |
 |---|---|---|
-| `-seed` | `MIKROLLM_SEED` | empty = LAN demo `mac-80`/`mac-82`; `local` = `http://127.0.0.1:11434` and connect Ollama models |
+| `-seed` | `MIKROLLM_SEED` | empty = no backends; `local` = `http://127.0.0.1:11434` and connect Ollama models |
 | `-listen` | `MIKROLLM_LISTEN` | `:4000` |
 | `-data` | `MIKROLLM_DATA` | `./data` |
 | `-admin-password` | `ADMIN_PASSWORD` | empty: generated and printed on **first** start |

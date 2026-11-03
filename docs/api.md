@@ -14,6 +14,7 @@ Without a key (except health/ready and admin) — `401`. Model not on the key al
 |---|---|---|---|
 | GET | `/health` | none | process is up |
 | GET | `/ready` | none | at least one healthy backend |
+| GET | `/metrics` | MCP token | Prometheus text. [metrics.md](metrics.md) |
 | GET | `/v1/models` | key | alias list; `context_length` / `max_input_tokens` |
 | GET | `/v1/model/info` | key | LiteLLM-style `model_info.max_input_tokens` |
 | GET | `/model/info` | key | same, without `/v1` |

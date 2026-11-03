@@ -11,6 +11,7 @@ internal/domain       сущности (Backend, Model, APIKey, Job…)
 internal/ports        интерфейсы Store, Health, Auth, Host, Jobs, ChatGateway
 internal/store        SQLite (modernc.org/sqlite, без CGO)
 internal/health       опрос Ollama / Ollama Cloud / OpenRouter / vLLM / LM Studio
+internal/metrics      Prometheus GET /metrics (датчики и счётчики usage из SQLite)
 internal/auth         bcrypt, cookie+CSRF, ключи SHA-256
 internal/host         pull / delete / load / unload по типу бэкенда
 internal/ollama       Ollama HTTP (pull NDJSON, generate keep_alive)

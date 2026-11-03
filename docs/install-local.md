@@ -32,14 +32,9 @@ The `-data` directory (default `./data`) holds `mikrollm.db` (SQLite, WAL). Do n
 
 ## Empty database
 
-On first start, if the `backends` table is empty, these are added:
+On first start an empty `backends` table stays empty. Open **Status** and add a backend (`http://127.0.0.1:11434` Ollama, `:8000` vLLM, `:1234` LM Studio). Loading a model on a GPU host: [providers.md](providers.md).
 
-| Name | URL |
-|---|---|
-| mac-82 | `http://192.168.88.82:11434` |
-| mac-80 | `http://192.168.88.80:11434` |
-
-Handy for a typical MikroTik LAN. Desktop one-liner (`-seed local`) seeds `ollama` at `http://127.0.0.1:11434` instead and connects local models: [install-desktop.md](install-desktop.md). Otherwise open **Status**, delete extras, and add your backend (`http://127.0.0.1:11434` Ollama, `:8000` vLLM, `:1234` LM Studio). Loading a model on a GPU host: [providers.md](providers.md).
+`-seed local` (the desktop installer) adds `ollama` at `http://127.0.0.1:11434` and connects local models: [install-desktop.md](install-desktop.md). An existing database is not seeded again.
 
 ## Reset the password
 
