@@ -6,7 +6,7 @@
 |---|---|
 | **Author** | MikraLLM architecture review (improve-codebase-architecture) |
 | **Date** | 2026-11-03 |
-| **Status** | Finding / Draft — no implementation yet |
+| **Status** | Implemented (commit `5ace0a5`) |
 | **Module** | `github.com/javded-itres/mikrollm/internal/queue` |
 | **Scope** | `Engine.Handle` → `Engine.handle` overflow block (`internal/queue/engine.go`) |
 | **Skill** | `improve-codebase-architecture` (deepen a small module behind a seam) |
@@ -211,3 +211,16 @@ The `OverflowRouter` can be satisfied by the `Engine` itself (`e.tryOverflow`), 
 2. Extract `tryOverflow` + `markOutcome`; replace the inline block in `handle`.
 3. Add unit tests for each branch.
 4. `make test`; keep existing overflow coverage green.
+
+---
+
+## Done (implemented in `5ace0a5`)
+
+The seam is extracted and live. Divergences from the proposal above:
+
+- **Return value.** `tryOverflow` returns a single `bool` (`done`) rather than `(bool, error)` — `handle` only needs the `done` signal and the outcome is already written to the job record, so the extra `err` was dropped.
+- **No `OverflowRouter` interface.** The seam is the private `Engine.tryOverflow` method (owner = Engine itself), not a separate `OverflowRouter` struct. The recursive `handle` call stays on the `Engine`, so no self-passing is required.
+- **`markOutcome` is a pure helper.** It owns just the status resolution (the fourth responsibility) and is unit-tested directly (`TestMarkOutcome`, all three branches). The job creation / recursion-vs-forward branch live entirely inside `tryOverflow`.
+- **Guard preserved.** `depth > 2` (original behaviour) becomes the overflow-loop guard; nothing else changed.
+
+Result: `handle` shrinks (~110 → ~70 lines), the overflow block is behind a single seam, and the full overflow chain keeps passing through the existing `TestQueueOverflowAfterWaiting` while `TestMarkOutcome` covers the pure status logic in isolation.
