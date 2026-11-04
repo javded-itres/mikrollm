@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -244,6 +245,35 @@ func TestQueueLookupNameDashAlias(t *testing.T) {
 	}
 	if _, ok := e.Lookup("itres"); !ok {
 		t.Fatal("name")
+	}
+}
+
+func TestMarkOutcome(t *testing.T) {
+	boom := errors.New("boom")
+	cases := []struct {
+		name   string
+		err    error
+		status int
+		want   string
+		wantErr string
+	}{
+		{"err zero status", boom, 0, domain.QueueError, boom.Error()},
+		{"http error", nil, 429, domain.QueueError, ""},
+		{"http bad", nil, 500, domain.QueueError, ""},
+		{"success", nil, 200, domain.QueueDone, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &Engine{}
+			j := &domain.QueueJob{}
+			e.markOutcome(j, tc.err, tc.status)
+			if j.Status != tc.want {
+				t.Fatalf("status = %v, want %v", j.Status, tc.want)
+			}
+			if tc.wantErr != "" && j.Error != tc.wantErr {
+				t.Fatalf("error = %q, want %q", j.Error, tc.wantErr)
+			}
+		})
 	}
 }
 

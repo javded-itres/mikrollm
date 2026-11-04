@@ -8,6 +8,8 @@
 *.db-shm
 .idea/
 .DS_Store
+.gocache/
+.gopath/
 ios/Mobile.xcframework
 ios/MikroLLM.xcodeproj
 ios/DerivedData

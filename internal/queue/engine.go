@@ -139,37 +139,9 @@ func (e *Engine) handle(ctx context.Context, w http.ResponseWriter, k domain.API
 
 	waiting, running := e.counts(q.ID)
 	if q.OverflowAfter > 0 && waiting >= q.OverflowAfter && q.OverflowAlias != "" && q.OverflowAlias != alias {
-		j := e.newJob(q, alias, k, path, body)
-		j.Status = domain.QueueOverflow
-		j.AssignedModel = q.OverflowAlias
-		now := time.Now().UTC()
-		j.StartedAt = &now
-		_ = e.st.InsertQueueJob(j)
-		if _, ok := e.Lookup(q.OverflowAlias); ok {
-			e.handle(ctx, w, k, path, body, q.OverflowAlias, depth+1)
-			fin := time.Now().UTC()
-			j.FinishedAt = &fin
-			j.Status = domain.QueueOverflow
-			j.Body = nil
-			_ = e.st.UpdateQueueJob(*j)
+		if e.tryOverflow(ctx, w, k, path, body, q, alias, depth) {
 			return
 		}
-		backend, provider, status, ferr := e.router.Forward(ctx, w, k, path, body, q.OverflowAlias)
-		fin := time.Now().UTC()
-		j.FinishedAt = &fin
-		j.AssignedBackend = backend
-		j.Provider = provider
-		j.Body = nil
-		if ferr != nil && status == 0 {
-			j.Status = domain.QueueError
-			j.Error = ferr.Error()
-		} else if status >= 400 {
-			j.Status = domain.QueueError
-		} else {
-			j.Status = domain.QueueDone
-		}
-		_ = e.st.UpdateQueueJob(*j)
-		return
 	}
 
 	if q.OverflowAfter == 0 && running+waiting >= e.limits.MaxJobs {
@@ -214,6 +186,57 @@ func (e *Engine) handle(ctx context.Context, w http.ResponseWriter, k domain.API
 		}
 	}
 	cancel()
+}
+
+// tryOverflow decides what to do once a queue is over its overflow threshold.
+// It returns true when the request was fully handled through the overflow alias
+// (either by recursing into it or by forwarding to it) and false when the
+// caller should fall back to the normal waiting path.
+func (e *Engine) tryOverflow(ctx context.Context, w http.ResponseWriter, k domain.APIKey, path string, body []byte, q domain.Queue, alias string, depth int) bool {
+	if depth > 2 {
+		writeJSON(w, http.StatusServiceUnavailable, "queue overflow loop")
+		return true
+	}
+	j := e.newJob(q, alias, k, path, body)
+	j.Status = domain.QueueOverflow
+	j.AssignedModel = q.OverflowAlias
+	now := time.Now().UTC()
+	j.StartedAt = &now
+	_ = e.st.InsertQueueJob(j)
+
+	if _, ok := e.Lookup(q.OverflowAlias); ok {
+		e.handle(ctx, w, k, path, body, q.OverflowAlias, depth+1)
+		fin := time.Now().UTC()
+		j.FinishedAt = &fin
+		j.Status = domain.QueueOverflow
+		j.Body = nil
+		_ = e.st.UpdateQueueJob(*j)
+		return true
+	}
+
+	backend, provider, status, ferr := e.router.Forward(ctx, w, k, path, body, q.OverflowAlias)
+	fin := time.Now().UTC()
+	j.FinishedAt = &fin
+	j.AssignedBackend = backend
+	j.Provider = provider
+	j.Body = nil
+	e.markOutcome(j, ferr, status)
+	_ = e.st.UpdateQueueJob(*j)
+	return true
+}
+
+// markOutcome resolves the final job status from the router result.
+func (e *Engine) markOutcome(j *domain.QueueJob, ferr error, status int) {
+	if ferr != nil && status == 0 {
+		j.Status = domain.QueueError
+		j.Error = ferr.Error()
+		return
+	}
+	if status >= 400 {
+		j.Status = domain.QueueError
+		return
+	}
+	j.Status = domain.QueueDone
 }
 
 func (e *Engine) dispatch(queueID int64) {
