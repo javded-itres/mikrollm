@@ -94,7 +94,7 @@ This is what **clients** put in `model:` (`sk-` keys, playground, queues).
 
 **Custom alias:** e.g. `fast` → `qwen3.8:27b-mlx` so apps keep one name.
 
-LB: `least_conn` (default), `round_robin`, `failover`. Fallback alias on 402/quota. Context override optional.
+LB: `least_conn` (default), `round_robin`, `failover`. Fallback alias on upstream 4xx/5xx. Context override optional.
 
 Details of RAM / pull / prices: [admin.md](admin.md#models).
 

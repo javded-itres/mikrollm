@@ -544,6 +544,9 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 		start := time.Now()
 		p.health.Inc(b.ID)
 		if b.KindNorm() == domain.KindHub {
+			if hop > 0 {
+				w.Header().Set("X-MikroLLM-Fallback", requested+" -> "+model)
+			}
 			status, err := p.forwardHub(ctx, w, k, b, upstream, requested, filtered, start, path)
 			p.health.Dec(b.ID)
 			return b.Name, p.providerOf(b, model, upstream), status, err
@@ -578,10 +581,16 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 			Mode:      mode,
 		})
 		if b.KindNorm() == domain.KindCodex {
+			if hop > 0 {
+				w.Header().Set("X-MikroLLM-Fallback", requested+" -> "+model)
+			}
 			status, err := p.forwardCodex(ctx, w, k, b, model, payload, start)
 			return b.Name, "OpenAI", status, err
 		}
 		if b.KindNorm() == domain.KindGrok {
+			if hop > 0 {
+				w.Header().Set("X-MikroLLM-Fallback", requested+" -> "+model)
+			}
 			status, err := p.forwardGrok(ctx, w, k, b, model, payload, start)
 			return b.Name, "xAI", status, err
 		}
@@ -630,11 +639,9 @@ func (p *Proxy) Forward(ctx context.Context, w http.ResponseWriter, k domain.API
 			p.health.Dec(b.ID)
 			p.st.Log(k.Prefix, model, b.Name, resp.StatusCode, time.Since(start), int64(len(errBody)), domain.TokenUsage{})
 			lastStatus, lastMsg = resp.StatusCode, strings.TrimSpace(string(errBody))
-			if isBillingError(resp.StatusCode, errBody) {
-				if next, ok := p.takeFallback(model, tried); ok {
-					model = next
-					continue
-				}
+			if next, ok := p.takeFallback(model, tried); ok {
+				model = next
+				continue
 			}
 			copySafeHeaders(w.Header(), resp.Header)
 			w.WriteHeader(resp.StatusCode)
@@ -763,32 +770,6 @@ func (p *Proxy) fallbackOf(alias string) string {
 		return ""
 	}
 	return fb
-}
-
-func isBillingError(status int, body []byte) bool {
-	if status == http.StatusPaymentRequired {
-		return true
-	}
-	low := strings.ToLower(string(body))
-	keys := []string{
-		"insufficient credits", "payment required", "credit limit",
-		"out of credits", "no credits", "quota exceeded", "exceeded your current quota",
-		"billing", "subscription", "spend limit", "budget exceeded", "limit_remaining",
-	}
-	hit := false
-	for _, k := range keys {
-		if strings.Contains(low, k) {
-			hit = true
-			break
-		}
-	}
-	if !hit {
-		return false
-	}
-	if status == http.StatusForbidden || status == http.StatusTooManyRequests || (status >= 400 && status < 500) {
-		return true
-	}
-	return false
 }
 
 func rewriteUpstreamPath(b domain.Backend, path string) string {

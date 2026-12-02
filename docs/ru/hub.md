@@ -94,7 +94,7 @@ MIKROLLM_HUB_URL=http://127.0.0.1:4090
 
 **Свой alias:** например `fast` → `qwen3.8:27b-mlx`, чтобы приложения не меняли имя.
 
-LB: `least_conn` (по умолчанию), `round_robin`, `failover`. Запасная модель на 402/квоту. Контекст можно переопределить.
+LB: `least_conn` (по умолчанию), `round_robin`, `failover`. Запасная модель на 4xx/5xx апстрима. Контекст можно переопределить.
 
 RAM / pull / цены: [admin.md](admin.md#модели).
 

@@ -884,6 +884,69 @@ func TestBillingFallback(t *testing.T) {
 	}
 }
 
+func TestFallbackOnUpstream4xxAnd5xx(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusBadGateway} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			st, h, _, px, _ := setup(t)
+			var got []string
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/version":
+					w.Write([]byte(`{"version":"0"}`))
+				case "/api/tags":
+					_ = json.NewEncoder(w).Encode(map[string]any{"models": []map[string]string{{"name": "primary"}, {"name": "backup"}}})
+				case "/v1/chat/completions":
+					var body map[string]any
+					_ = json.NewDecoder(r.Body).Decode(&body)
+					m, _ := body["model"].(string)
+					got = append(got, m)
+					if m == "primary" {
+						w.WriteHeader(status)
+						w.Write([]byte(`{"error":{"message":"Rate limit exceeded: free-models-per-day-high-balance","code":429}}`))
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					w.Write([]byte(`{"id":"ok"}`))
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			t.Cleanup(up.Close)
+			bid, err := st.UpsertBackend("mac", up.URL, true, 1, "ollama", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = st.SaveModel(store.Model{Alias: "backup", UpstreamName: "backup", Enabled: true, BackendIDs: []int64{bid}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = st.SaveModel(store.Model{Alias: "primary", UpstreamName: "primary", Fallback: "backup", Enabled: true, BackendIDs: []int64{bid}}); err != nil {
+				t.Fatal(err)
+			}
+			plain, prefix, hash, err := auth.GenerateKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = st.InsertKey(store.APIKey{Name: "t", Prefix: prefix, KeyHash: hash, AllowedModels: []string{"*"}, Enabled: true}); err != nil {
+				t.Fatal(err)
+			}
+			h.CheckOnce()
+			req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"primary","messages":[{"role":"user","content":"hi"}]}`))
+			req.Header.Set("Authorization", "Bearer "+plain)
+			rec := httptest.NewRecorder()
+			px.ChatCompletions(rec, req)
+			if rec.Code != 200 {
+				t.Fatalf("code %d %s", rec.Code, rec.Body.String())
+			}
+			if rec.Header().Get("X-MikroLLM-Fallback") != "primary -> backup" {
+				t.Fatalf("fallback header %q", rec.Header().Get("X-MikroLLM-Fallback"))
+			}
+			if len(got) != 2 || got[0] != "primary" || got[1] != "backup" {
+				t.Fatalf("upstream models %v", got)
+			}
+		})
+	}
+}
+
 func TestSessionHeaderNotForwardedToOllamaOrVLLM(t *testing.T) {
 	st, h, _, px, _ := setup(t)
 	var ollamaSess, vllmSess string

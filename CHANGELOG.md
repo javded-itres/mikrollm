@@ -6,6 +6,10 @@ GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG
 
 ## Unreleased
 
+## 0.0.17 — 2026-12-02
+
+- An alias fallback now retries on any upstream 4xx or 5xx, including OpenRouter free-model 429. The chain is still at most 4 hops.
+
 ## 0.0.16 — 2026-11-03
 
 - A fresh data directory no longer inserts the LAN backends `mac-82` and `mac-80`. Add servers in **Status**. `-seed local` still adds Ollama at `http://127.0.0.1:11434`. An existing database is not changed.

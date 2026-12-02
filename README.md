@@ -19,7 +19,7 @@ Docs: [docs/](docs/README.md) (English default). Russian: [docs/ru/](docs/ru/REA
 ## Features
 
 - Multiple backends: **Ollama**, **Ollama Cloud**, **OpenRouter**, **vLLM**, **LM Studio**; health check every 10 s. Disable a provider in admin or MCP without deleting it.
-- Client aliases, `least_conn` / `round_robin` / `failover`, credit fallback when the primary runs out of quota.
+- Client aliases, `least_conn` / `round_robin` / `failover`, fallback when upstream returns 4xx or 5xx.
 - Queues: steps (local → free cloud → paid), dashboard visualization, disk-backed wait without Kafka/Redis. Clients may send an alias, queue name, or `name-alias`.
 - Virtual keys with model allowlists and RPM.
 - Admin: servers, models (provider and price filters), keys, queues, filtered logs, chat, **billing** (hour/day/week/month/year), **security** (system prompt, injection, PII).

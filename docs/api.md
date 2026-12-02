@@ -55,7 +55,7 @@ The gateway rewrites `model` to the alias `upstream_name` when they differ.
 
 If `model` is a **queue** (its alias, name, `name-alias`, `name/alias`, or extra alias), the request walks the steps. While slots are busy the connection waits; the reply always uses that connection. Overflow (waiters ≥ N) goes to the overflow alias; if none — `503`. `X-MikroLLM-Queue` is optional — watch the dashboard strip. The upstream body is rewritten: `"model"` becomes the chosen step’s model name, not the client queue alias.
 
-If an alias has a **fallback model** and upstream returned 402 or credit/quota/subscription text, the request is retried on the fallback alias. Response header: `X-MikroLLM-Fallback: original -> fallback`.
+If an alias has a **fallback model** and upstream returned 4xx or 5xx, the request is retried on the fallback alias. Response header: `X-MikroLLM-Fallback: original -> fallback`.
 
 `GET /v1/models` adds `context_length`, `max_model_len`, `max_tokens`, `max_input_tokens` (if known), `provider`, `owned_by`, and OpenRouter prices as `input_cost_per_token` / `output_cost_per_token`.
 

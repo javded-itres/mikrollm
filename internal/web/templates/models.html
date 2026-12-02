@@ -392,7 +392,7 @@
       <option value="round_robin">round_robin</option>
       <option value="failover">failover</option>
     </select>
-    <select name="fallback" class="sel-sm" title="Запасная модель, если кончились кредиты">
+    <select name="fallback" class="sel-sm" title="Запасная модель, если апстрим ответил 4xx или 5xx">
       <option value="">без запасной</option>
       {{range .Models}}<option value="{{.Alias}}">запас: {{.Alias}}</option>{{end}}
     </select>
