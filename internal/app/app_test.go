@@ -120,7 +120,7 @@ func TestOpenAPIDocs(t *testing.T) {
 		t.Fatalf("openapi %d %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	for _, path := range []string{"/v1/chat/completions", "/v1/images/generations", "/v1/embeddings", "/api/embed", "/v1/systemone"} {
+	for _, path := range []string{"/v1/chat/completions", "/v1/images/generations", "/v1/embeddings", "/api/embed", "/v1/systemone", "/v1/audio/transcriptions", "/v1/audio/speech"} {
 		if !strings.Contains(body, path) {
 			t.Fatal("spec missing " + path)
 		}

@@ -3,11 +3,13 @@ package domain
 import "strings"
 
 const (
-	MediaChat     = "chat"
-	MediaImage    = "image"
-	MediaVideo    = "video"
-	MediaEmbed    = "embed"
-	MediaDecision = "decision"
+	MediaChat        = "chat"
+	MediaImage       = "image"
+	MediaVideo       = "video"
+	MediaEmbed       = "embed"
+	MediaDecision    = "decision"
+	MediaTranscribe  = "transcribe"
+	MediaSpeech      = "speech"
 )
 
 func ParseMedia(s string) []string {
@@ -18,7 +20,7 @@ func ParseMedia(s string) []string {
 		if p == "" || p == MediaChat {
 			continue
 		}
-		if p != MediaImage && p != MediaVideo && p != MediaEmbed && p != MediaDecision {
+		if p != MediaImage && p != MediaVideo && p != MediaEmbed && p != MediaDecision && p != MediaTranscribe && p != MediaSpeech {
 			continue
 		}
 		if seen[p] {
@@ -103,6 +105,13 @@ func InferMedia(name string, outputModalities []string) []string {
 	if IsDecisionModel(name) {
 		return []string{MediaDecision}
 	}
+	lowName := strings.ToLower(name)
+	if isTranscribeName(lowName) {
+		return []string{MediaTranscribe}
+	}
+	if isSpeechName(lowName) {
+		return []string{MediaSpeech}
+	}
 	var out []string
 	for _, m := range outputModalities {
 		switch strings.ToLower(strings.TrimSpace(m)) {
@@ -144,6 +153,12 @@ func MediaLabel(ms []string) string {
 	if HasMedia(ms, MediaDecision) {
 		return "decision"
 	}
+	if HasMedia(ms, MediaTranscribe) {
+		return "transcribe"
+	}
+	if HasMedia(ms, MediaSpeech) {
+		return "speech"
+	}
 	return ""
 }
 
@@ -153,19 +168,69 @@ func ExclusiveMedia(ms []string) string {
 	i := HasMedia(ms, MediaImage)
 	e := HasMedia(ms, MediaEmbed)
 	d := HasMedia(ms, MediaDecision)
-	if d && !v && !i && !e {
+	t := HasMedia(ms, MediaTranscribe)
+	s := HasMedia(ms, MediaSpeech)
+	if d && !v && !i && !e && !t && !s {
 		return MediaDecision
 	}
-	if e && !v && !i && !d {
+	if e && !v && !i && !d && !t && !s {
 		return MediaEmbed
 	}
-	if v && !i && !e && !d {
+	if t && !v && !i && !e && !d && !s {
+		return MediaTranscribe
+	}
+	if s && !v && !i && !e && !d && !t {
+		return MediaSpeech
+	}
+	if v && !i && !e && !d && !t && !s {
 		return MediaVideo
 	}
-	if i && !v && !e && !d {
+	if i && !v && !e && !d && !t && !s {
 		return MediaImage
 	}
 	return ""
+}
+
+// MediaFromSignal reads an OpenAI-style model list. mode and
+// supported_generation win over a name guess.
+func MediaFromSignal(mode string, supported []string) []string {
+	if parsed := ParseMedia(strings.Join(supported, ",")); len(parsed) > 0 {
+		return parsed
+	}
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "audio_transcription", "transcription", "transcribe":
+		return []string{MediaTranscribe}
+	case "audio_speech", "speech", "tts":
+		return []string{MediaSpeech}
+	case "embedding", "embeddings":
+		return []string{MediaEmbed}
+	case "decision":
+		return []string{MediaDecision}
+	case "image_generation", "image":
+		return []string{MediaImage}
+	case "video_generation", "video":
+		return []string{MediaVideo}
+	default:
+		return nil
+	}
+}
+
+func isTranscribeName(low string) bool {
+	for _, tok := range transcribeNameTokens {
+		if strings.Contains(low, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+func isSpeechName(low string) bool {
+	for _, tok := range speechNameTokens {
+		if strings.Contains(low, tok) {
+			return true
+		}
+	}
+	return false
 }
 
 var imageNameTokens = []string{
@@ -178,6 +243,15 @@ var imageNameTokens = []string{
 var embeddingNameTokens = []string{
 	"embed", "/laya", "laya:", ":laya", "modern-bert", "modernbert",
 	"bge-", "bge/", "minilm", "nomic-embed", "snowflake-arctic-embed",
+}
+
+var transcribeNameTokens = []string{
+	"gigaam", "whisper", "transcribe", "speech-to-text", "/asr", "asr-", "-asr", "stt",
+}
+
+var speechNameTokens = []string{
+	"tts", "piper", "silero", "kokoro", "xtts", "cosyvoice", "chatterbox",
+	"speechkit", "text-to-speech",
 }
 
 var videoNameTokens = []string{

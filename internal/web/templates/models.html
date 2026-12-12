@@ -74,6 +74,8 @@
       <option value="">Все типы</option>
       <option value="image">Изображение</option>
       <option value="video">Видео</option>
+      <option value="transcribe">Распознавание</option>
+      <option value="speech">Синтез</option>
       <option value="chat">Только текст</option>
     </select>
     <select id="model-price" class="sel-sm" title="Цена входа за 1M токенов">
@@ -204,7 +206,7 @@
                 data-provider="{{$m.Provider}}" data-backends="{{$m.BackendIDsCSV}}"
                 data-context="{{$m.MaxContext}}" data-detected="{{$m.Detected}}"
                 data-fallback="{{$m.Fallback}}" data-cache="{{if $m.PromptCache}}{{$m.PromptCache}}{{else}}inherit{{end}}"
-                data-lb="{{$m.LBPolicy}}" data-hub-share="{{if $m.HubShare}}1{{end}}"
+                data-lb="{{$m.LBPolicy}}" data-media="{{join $m.Media ","}}" data-hub-share="{{if $m.HubShare}}1{{end}}"
                 data-remote="{{if $m.HubNodeID}}1{{end}}"
                 data-system="{{if and (eq $m.Alias "auto") $m.HubNodeID}}1{{end}}"
                 data-think="{{$m.ParamsThink}}" data-temp="{{$m.ParamsTemp}}"
@@ -258,6 +260,13 @@
             <option value="least_conn">least_conn</option>
             <option value="round_robin">round_robin</option>
             <option value="failover">failover</option>
+          </select>
+          <label for="as-media">Назначение</label>
+          <select id="as-media" name="media">
+            <option value="">как у сервера</option>
+            <option value="chat">текст</option>
+            <option value="transcribe">распознавание</option>
+            <option value="speech">синтез</option>
           </select>
           <span>Hub</span>
           <label class="inline" for="as-hub"><input type="checkbox" id="as-hub" name="hub_share" value="1"> отдавать этот alias в каталог сети</label>

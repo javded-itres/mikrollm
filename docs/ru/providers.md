@@ -31,6 +31,8 @@ vLLM поднимает **одну** модель на время жизни п�
 
 Тип **vLLM** — универсальный, он не привязан к самому vLLM. Через него подключается любой сервер с OpenAI-протоколом (`/v1/models` — каталог, `/v1/chat/completions` — чат): `llama-server` из llama.cpp, LiteLLM proxy, TabbyAPI, tensorrt-llm и похожие. Разница только в health-пробе: если `/health` нет, бэкенд оценивается по списку моделей. URL вводится **без** суффикса `/v1` (например `http://<хост>:8000`) — пути `/v1/*` шлюз приклеивает сам.
 
+Тот же тип подходит серверу речи. Распознавание: процесс с `POST /v1/audio/transcriptions`, alias вроде `gigaam-v3-rnnt`. Синтез: другой процесс с `POST /v1/audio/speech`, alias вроде `tts-1`. Это не чат-модель и не вес, который шлюз скачивает сам. Клиенты ходят в MikroLLM, шлюз пересылает тело на URL бэкенда. Подробнее: [api.md](api.md#голос).
+
 ### Установка
 
 Нужны Python 3.9+, GPU NVIDIA (CUDA) или поддерживаемый бэкенд. Документация: [docs.vllm.ai](https://docs.vllm.ai/en/latest/getting_started/installation.html).

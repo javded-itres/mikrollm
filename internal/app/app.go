@@ -118,6 +118,8 @@ func New(cfg Config) (*App, error) {
 	mux.HandleFunc("POST /v1/embeddings", px.Embeddings)
 	mux.HandleFunc("POST /api/embed", px.OllamaEmbed)
 	mux.HandleFunc("POST /v1/systemone", px.SystemOne)
+	mux.HandleFunc("POST /v1/audio/transcriptions", px.AudioTranscriptions)
+	mux.HandleFunc("POST /v1/audio/speech", px.AudioSpeech)
 	mux.HandleFunc("POST /v1/images/generations", px.ImagesGenerations)
 	mux.HandleFunc("GET /v1/images/{id}", px.ImagesGet)
 	mux.HandleFunc("POST /v1/videos", px.VideosCreate)

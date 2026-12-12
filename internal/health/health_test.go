@@ -305,6 +305,19 @@ func TestMergeDecodedAddsVideo(t *testing.T) {
 	}
 }
 
+func TestDecodeAudioMode(t *testing.T) {
+	d := decodeOpenAICatalog(strings.NewReader(`{"data":[
+		{"id":"gigaam-v3-rnnt","mode":"audio_transcription"},
+		{"id":"tts-1","mode":"audio_speech","supported_generation":["speech"]}
+	]}`))
+	if domain.ExclusiveMedia(d.Media["gigaam-v3-rnnt"]) != domain.MediaTranscribe {
+		t.Fatalf("stt %+v", d.Media)
+	}
+	if domain.ExclusiveMedia(d.Media["tts-1"]) != domain.MediaSpeech {
+		t.Fatalf("tts %+v", d.Media)
+	}
+}
+
 func TestDecodeOpenRouterImageModality(t *testing.T) {
 	raw := `{"data":[{"id":"google/gemini-2.5-flash-image","architecture":{"output_modalities":["text","image"]}}]}`
 	d := decodeOpenAICatalog(strings.NewReader(raw))

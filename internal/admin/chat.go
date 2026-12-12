@@ -121,7 +121,7 @@ func (u *UI) chatModelOpts() (aliases, catalog []chatOpt) {
 			}
 		}
 		switch domain.ExclusiveMedia(media) {
-		case domain.MediaEmbed, domain.MediaDecision:
+		case domain.MediaEmbed, domain.MediaDecision, domain.MediaTranscribe, domain.MediaSpeech:
 			continue
 		}
 		ml := domain.MediaLabel(media)
@@ -149,7 +149,7 @@ func (u *UI) chatModelOpts() (aliases, catalog []chatOpt) {
 			continue
 		}
 		switch domain.ExclusiveMedia(e.Media) {
-		case domain.MediaEmbed, domain.MediaDecision:
+		case domain.MediaEmbed, domain.MediaDecision, domain.MediaTranscribe, domain.MediaSpeech:
 			continue
 		}
 		ml := domain.MediaLabel(e.Media)

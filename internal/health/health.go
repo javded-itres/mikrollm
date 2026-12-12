@@ -814,9 +814,11 @@ func decodeOpenAICatalog(r io.Reader) decodedCatalog {
 			Architecture  *struct {
 				OutputModalities []string `json:"output_modalities"`
 			} `json:"architecture"`
-			OutputModalities []string       `json:"output_modalities"`
-			Pricing          *orPricing     `json:"pricing"`
-			PricingSKUs      map[string]any `json:"pricing_skus"`
+			OutputModalities    []string       `json:"output_modalities"`
+			Pricing             *orPricing     `json:"pricing"`
+			PricingSKUs         map[string]any `json:"pricing_skus"`
+			Mode                string         `json:"mode"`
+			SupportedGeneration []string       `json:"supported_generation"`
 		} `json:"data"`
 	}
 	empty := emptyDecoded()
@@ -846,7 +848,11 @@ func decodeOpenAICatalog(r io.Reader) decodedCatalog {
 		if m.Architecture != nil {
 			mods = append(mods, m.Architecture.OutputModalities...)
 		}
-		if media := domain.InferMedia(m.ID, mods); len(media) > 0 {
+		media := domain.MediaFromSignal(m.Mode, m.SupportedGeneration)
+		if len(media) == 0 {
+			media = domain.InferMedia(m.ID, mods)
+		}
+		if len(media) > 0 {
 			out.Media[m.ID] = media
 		}
 	}

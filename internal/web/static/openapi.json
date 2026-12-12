@@ -3,7 +3,7 @@
   "info": {
     "title": "MikroLLM API",
     "version": "0.0.16",
-    "description": "OpenAI-совместимый шлюз MikroLLM.\n\nКлюч: `Authorization: Bearer sk-…` или `X-Api-Key: sk-…` (вкладка Ключи). Без ключа — 401, кроме `/health` и `/ready`.\n\n`model` — **alias шлюза** (в том числе `auto` у участника hub) или имя с бэкенда.\n\n- Чат: `POST /v1/chat/completions` (и Ollama `POST /api/chat`)\n- Эмбеддинги: `POST /v1/embeddings` и Ollama `POST /api/embed`\n- Решения Jev: `POST /v1/systemone`\n- Картинки: `POST /v1/images/generations`\n- Видео: `POST /v1/videos`, статус и файл — `GET /v1/videos/{id}` и `/content`\n- MCP (настройка шлюза, не чат): `POST /mcp` с токеном `mcp-…`"
+    "description": "OpenAI-совместимый шлюз MikroLLM.\n\nКлюч: `Authorization: Bearer sk-…` или `X-Api-Key: sk-…` (вкладка Ключи). Без ключа — 401, кроме `/health` и `/ready`.\n\n`model` — **alias шлюза** (в том числе `auto` у участника hub) или имя с бэкенда.\n\n- Чат: `POST /v1/chat/completions` (и Ollama `POST /api/chat`)\n- Эмбеддинги: `POST /v1/embeddings` и Ollama `POST /api/embed`\n- Решения Jev: `POST /v1/systemone`\n- Распознавание: `POST /v1/audio/transcriptions` (multipart, до 8 МиБ). Синтез: `POST /v1/audio/speech`, ответ проксируется как отдал бэкенд (pcm, wav, mp3)\n- Картинки: `POST /v1/images/generations`\n- Видео: `POST /v1/videos`, статус и файл — `GET /v1/videos/{id}` и `/content`\n- MCP (настройка шлюза, не чат): `POST /mcp` с токеном `mcp-…`"
   },
   "servers": [
     { "url": "/", "description": "Этот шлюз" }
@@ -156,6 +156,78 @@
           "429": { "$ref": "#/components/responses/RateLimited" },
           "502": { "$ref": "#/components/responses/BadGateway" },
           "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/audio/transcriptions": {
+      "post": {
+        "tags": ["Audio"],
+        "summary": "Распознавание речи",
+        "description": "OpenAI Audio Transcriptions. Тело multipart: `file`, `model` (alias шлюза), необязательный `language`. Шлюз подставляет upstream-имя и отдаёт JSON `{text}` как есть. Больше 8 МиБ — 413. Hub не используется.",
+        "operationId": "audioTranscriptions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file", "model"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "model": { "type": "string", "example": "gigaam-v3-rnnt" },
+                  "language": { "type": "string", "example": "ru" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JSON апстрима, обычно {text}" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "413": { "description": "Тело больше 8 МиБ" },
+          "502": { "$ref": "#/components/responses/BadGateway" }
+        }
+      }
+    },
+    "/v1/audio/speech": {
+      "post": {
+        "tags": ["Audio"],
+        "summary": "Синтез речи",
+        "description": "OpenAI Audio Speech. Ответ — байты апстрима (pcm, wav, mp3), без перекодирования. `model` — alias шлюза.",
+        "operationId": "audioSpeech",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["model", "input"],
+                "properties": {
+                  "model": { "type": "string", "example": "tts-1" },
+                  "input": { "type": "string" },
+                  "voice": { "type": "string" },
+                  "response_format": { "type": "string", "example": "pcm" }
+                }
+              },
+              "example": { "model": "tts-1", "input": "да", "voice": "alloy", "response_format": "pcm" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Аудио апстрима",
+            "content": {
+              "audio/pcm": { "schema": { "type": "string", "format": "binary" } },
+              "audio/wav": { "schema": { "type": "string", "format": "binary" } },
+              "audio/mpeg": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "502": { "$ref": "#/components/responses/BadGateway" }
         }
       }
     },

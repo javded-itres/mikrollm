@@ -19,6 +19,8 @@
 | GET | `/v1/model/info` | ключ | как LiteLLM: `model_info.max_input_tokens` |
 | GET | `/model/info` | ключ | то же, без префикса `/v1` |
 | POST | `/v1/chat/completions` | ключ | OpenAI Chat Completions, в т.ч. `stream: true`. Optional `X-Session-Id` (на OpenRouter). Non-stream: `X-MikroLLM-Cache-Tokens` |
+| POST | `/v1/audio/transcriptions` | ключ | OpenAI Audio Transcriptions. Multipart `file` + `model` + необязательный `language`. До 8 МиБ. Ответ JSON апстрима |
+| POST | `/v1/audio/speech` | ключ | OpenAI Audio Speech. JSON `model`, `input`, `voice`, `response_format`. Байты ответа (pcm, wav, mp3) отдаются как пришли |
 | POST | `/v1/images/generations` | ключ | OpenAI Images API. OpenRouter: нативный `POST /images`. OpenComfy / OpenAI-бэкенды: нативный `/v1/images/generations`; same-host `data[].url` встраивается как `b64_json` |
 | POST | `/v1/videos` | ключ | OpenAI Videos API (Sora-style). `GET /v1/videos/{id}` и `/content` — статус и файл (`?model=` если id неизвестен шлюзу) |
 | POST | `/api/chat` | ключ | Ollama `/api/chat` |
@@ -100,6 +102,26 @@ curl http://192.168.88.1:4000/v1/embeddings \
 ```
 
 Ответ в форме OpenAI: `data[].embedding`. `input` — строка или массив строк. Локальный Ollama вызывается как `POST /api/embed`. `POST /api/embed` на шлюзе отдаёт JSON Ollama без перевода. Чат для этих моделей не используется. Через hub эмбеддинги не ходят.
+
+## Голос
+
+Распознавание и синтез — два разных alias. Каждый смотрит на свой локальный бэкенд типа **vLLM** (любой OpenAI-совместимый сервер). URL без суффикса `/v1`. Hub эти пути не проксирует. Тело распознавания не больше 8 МиБ: контейнер на роутере маленький.
+
+```bash
+curl http://192.168.88.1:4000/v1/audio/transcriptions \
+  -H "Authorization: Bearer sk-…" \
+  -F "file=@phrase.wav" \
+  -F "model=gigaam-v3-rnnt" \
+  -F "language=ru"
+
+curl http://192.168.88.1:4000/v1/audio/speech \
+  -H "Authorization: Bearer sk-…" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"tts-1","input":"да","voice":"alloy","response_format":"pcm"}' \
+  --output reply.pcm
+```
+
+`model` — alias шлюза. В апстрим уходит `upstream_name`, если оно другое. Ответ синтеза не перекодируется: какой `Content-Type` отдал сервер (pcm, wav, mp3), такой получит клиент. Имена с `gigaam`, `whisper`, `tts` в чат не пускаются.
 
 ## Jev (`/v1/systemone`)
 

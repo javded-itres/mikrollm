@@ -1211,6 +1211,14 @@ func (u *UI) updateModelSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	switch strings.TrimSpace(r.FormValue("media")) {
+	case domain.MediaTranscribe:
+		m.Media = []string{domain.MediaTranscribe}
+	case domain.MediaSpeech:
+		m.Media = []string{domain.MediaSpeech}
+	case "chat":
+		m.Media = nil
+	}
 	n, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("max_context")))
 	if n < 0 {
 		n = 0

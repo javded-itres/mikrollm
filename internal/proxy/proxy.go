@@ -191,6 +191,10 @@ func (p *Proxy) ListModels(w http.ResponseWriter, r *http.Request) {
 			it.Mode = "embedding"
 		case domain.MediaDecision:
 			it.Mode = "decision"
+		case domain.MediaTranscribe:
+			it.Mode = "audio_transcription"
+		case domain.MediaSpeech:
+			it.Mode = "audio_speech"
 		}
 		out.Data = append(out.Data, it)
 	}
@@ -448,6 +452,22 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, path string, nee
 		case domain.MediaDecision:
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{
 				"message": "Это decision-модель Jev. Используйте POST /v1/systemone, не чат.",
+				"type":    "invalid_request_error",
+				"code":    "invalid_value",
+				"param":   "model",
+			}})
+			return
+		case domain.MediaTranscribe:
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{
+				"message": "Это модель распознавания. Используйте POST /v1/audio/transcriptions, не чат.",
+				"type":    "invalid_request_error",
+				"code":    "invalid_value",
+				"param":   "model",
+			}})
+			return
+		case domain.MediaSpeech:
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{
+				"message": "Это модель синтеза. Используйте POST /v1/audio/speech, не чат.",
 				"type":    "invalid_request_error",
 				"code":    "invalid_value",
 				"param":   "model",

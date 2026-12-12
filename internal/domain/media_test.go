@@ -2,6 +2,21 @@ package domain
 
 import "testing"
 
+func TestMediaFromSignal(t *testing.T) {
+	if ExclusiveMedia(MediaFromSignal("audio_transcription", nil)) != MediaTranscribe {
+		t.Fatal("transcribe mode")
+	}
+	if ExclusiveMedia(MediaFromSignal("audio_speech", nil)) != MediaSpeech {
+		t.Fatal("speech mode")
+	}
+	if ExclusiveMedia(MediaFromSignal("", []string{"speech"})) != MediaSpeech {
+		t.Fatal("supported generation")
+	}
+	if MediaFromSignal("chat", nil) != nil {
+		t.Fatal("chat stays unmarked")
+	}
+}
+
 func TestInferMedia(t *testing.T) {
 	if !HasMedia(InferMedia("black-forest-labs/flux.2-pro", nil), MediaImage) {
 		t.Fatal("flux")
@@ -46,5 +61,14 @@ func TestExclusiveMedia(t *testing.T) {
 	}
 	if ExclusiveMedia(InferMedia("jevembed-qwen3", nil)) != MediaEmbed {
 		t.Fatal("jevembed stays embed")
+	}
+	if ExclusiveMedia(InferMedia("gigaam-v3-rnnt", nil)) != MediaTranscribe {
+		t.Fatal("gigaam")
+	}
+	if ExclusiveMedia(InferMedia("tts-1", nil)) != MediaSpeech {
+		t.Fatal("tts")
+	}
+	if ExclusiveMedia(InferMedia("gpt-4o-mini-tts", nil)) != MediaSpeech {
+		t.Fatal("mini tts")
 	}
 }

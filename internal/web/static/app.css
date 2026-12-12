@@ -661,6 +661,8 @@ a.btn, a.btn-sm {
 .badge.off { color: var(--muted); background: #1a1f27; border-color: var(--line); }
 .pill.media-image { background: #3d2a12; color: #f0c674; }
 .pill.media-video { background: #1e2d44; color: #8cb4ff; }
+.pill.media-transcribe { background: #243328; color: #9dcc9a; }
+.pill.media-speech { background: #3a2e22; color: #e2b98a; }
 .chat-msg img, .chat-msg video {
   max-width: 100%;
   width: auto;

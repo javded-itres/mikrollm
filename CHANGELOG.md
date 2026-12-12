@@ -6,6 +6,11 @@ GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG
 
 ## Unreleased
 
+## 0.0.18 — 2026-12-12
+
+- Voice: `POST /v1/audio/transcriptions` and `POST /v1/audio/speech`. The alias selects a local backend and the gateway sends `upstream_name`. Recognition is multipart up to 8 MiB. Speech streams the upstream bytes (pcm, wav, mp3). Hub does not proxy these paths. Names such as `gigaam` / `whisper` and `tts` are rejected on chat. [docs/api.md](docs/api.md)
+- An alias can be marked recognition (`transcribe`) or speech (`speech`) in **Models**. An OpenAI catalog `mode` or `supported_generation` sets the same mark.
+
 ## 0.0.17 — 2026-12-02
 
 - An alias fallback now retries on any upstream 4xx or 5xx, including OpenRouter free-model 429. The chain is still at most 4 hops.

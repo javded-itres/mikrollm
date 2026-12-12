@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+## 0.0.18 — 2026-12-12
+
+- Голос: `POST /v1/audio/transcriptions` и `POST /v1/audio/speech`. Alias выбирает локальный бэкенд, в апстрим уходит `upstream_name`. Распознавание — multipart до 8 МиБ, синтез стримит байты ответа (pcm, wav, mp3). Hub эти пути не проксирует. Имена вроде `gigaam` / `whisper` и `tts` не попадают в чат. [docs/ru/api.md](docs/ru/api.md)
+- У alias в **Моделях** можно указать распознавание (`transcribe`) или синтез (`speech`). То же ставит каталог OpenAI по `mode` или `supported_generation`.
+
 ## 0.0.17 — 2026-12-02
 
 - Запасная модель alias теперь включается на любой 4xx или 5xx апстрима, включая 429 дневной квоты бесплатных моделей OpenRouter. Цепочка по-прежнему не длиннее 4 шагов.

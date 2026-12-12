@@ -31,6 +31,8 @@ vLLM holds **one** model for the life of the process. Changing weights = stop th
 
 The **vLLM** kind is generic — it is not bound to vLLM itself. Any server speaking the OpenAI protocol (`/v1/models` for the catalog, `/v1/chat/completions` for chat) works through it: llama.cpp `llama-server`, LiteLLM proxy, TabbyAPI, tensorrt-llm and similar. Only the health probe differs: when there is no `/health`, the backend is judged by the model list. URL is entered **without** `/v1` (e.g. `http://<host>:8000`) — the gateway appends the `/v1/*` paths itself.
 
+The same kind fits a speech server. Recognition: a process that serves `POST /v1/audio/transcriptions`, with an alias such as `gigaam-v3-rnnt`. Speech: a second process that serves `POST /v1/audio/speech`, with an alias such as `tts-1`. This is not a chat model and not a weight the gateway downloads. Clients call MikroLLM; the gateway forwards the body to the backend URL. See [api.md](api.md#voice).
+
 ### Install
 
 Need Python 3.9+, NVIDIA GPU (CUDA) or a supported backend. Docs: [docs.vllm.ai](https://docs.vllm.ai/en/latest/getting_started/installation.html).

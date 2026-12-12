@@ -11,7 +11,7 @@ import (
 	"github.com/javded-itres/mikrollm/internal/tlsconf"
 )
 
-var version = "0.0.16"
+var version = "0.0.18"
 
 func main() {
 	listen := flag.String("listen", env("MIKROLLM_LISTEN", ":4000"), "listen address")

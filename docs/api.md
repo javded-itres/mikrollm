@@ -19,6 +19,8 @@ Without a key (except health/ready and admin) — `401`. Model not on the key al
 | GET | `/v1/model/info` | key | LiteLLM-style `model_info.max_input_tokens` |
 | GET | `/model/info` | key | same, without `/v1` |
 | POST | `/v1/chat/completions` | key | OpenAI Chat Completions, including `stream: true`. Optional `X-Session-Id` (OpenRouter). Non-stream: `X-MikroLLM-Cache-Tokens` |
+| POST | `/v1/audio/transcriptions` | key | OpenAI Audio Transcriptions. Multipart `file` + `model` + optional `language`. Up to 8 MiB. Upstream JSON is returned as-is |
+| POST | `/v1/audio/speech` | key | OpenAI Audio Speech. JSON `model`, `input`, `voice`, `response_format`. Response bytes (pcm, wav, mp3) are streamed unchanged |
 | POST | `/v1/images/generations` | key | OpenAI Images API. OpenRouter: native `POST /images`. OpenComfy / OpenAI-style backends: native `/v1/images/generations`; same-host `data[].url` is inlined as `b64_json` |
 | POST | `/v1/videos` | key | OpenAI Videos API (Sora-style). `GET /v1/videos/{id}` and `/content` — status and file (`?model=` if the id is unknown to the gateway) |
 | POST | `/api/chat` | key | Ollama `/api/chat` |
@@ -100,6 +102,26 @@ curl http://192.168.88.1:4000/v1/embeddings \
 ```
 
 OpenAI shape: `data[].embedding`. `input` may be a string or an array of strings. Local Ollama is called at `POST /api/embed`. `POST /api/embed` on the gateway returns Ollama's own JSON. Chat completions are not used for these models. Hub relay does not carry embeddings.
+
+## Voice
+
+Recognition and speech are two aliases. Each points at its own local **vLLM**-kind backend (any OpenAI-compatible server). The URL has no `/v1` suffix. Hub does not proxy these paths. A recognition body larger than 8 MiB is rejected: the router container is small.
+
+```bash
+curl http://192.168.88.1:4000/v1/audio/transcriptions \
+  -H "Authorization: Bearer sk-…" \
+  -F "file=@phrase.wav" \
+  -F "model=gigaam-v3-rnnt" \
+  -F "language=ru"
+
+curl http://192.168.88.1:4000/v1/audio/speech \
+  -H "Authorization: Bearer sk-…" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"tts-1","input":"yes","voice":"alloy","response_format":"pcm"}' \
+  --output reply.pcm
+```
+
+`model` is the gateway alias. The upstream call uses `upstream_name` when it differs. Speech bytes are not recoded: the client receives the upstream `Content-Type` (pcm, wav, or mp3). Names containing `gigaam`, `whisper`, or `tts` are rejected on chat.
 
 ## Jev (`/v1/systemone`)
 

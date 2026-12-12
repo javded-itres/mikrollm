@@ -230,6 +230,8 @@
         if (!matchBand(el.getAttribute("data-band") || "none", el.getAttribute("data-prompt"), price)) ok = false;
         if (media === "image" && rowMedia.indexOf("image") < 0) ok = false;
         if (media === "video" && rowMedia.indexOf("video") < 0) ok = false;
+        if (media === "transcribe" && rowMedia.indexOf("transcribe") < 0) ok = false;
+        if (media === "speech" && rowMedia.indexOf("speech") < 0) ok = false;
         if (media === "chat" && rowMedia) ok = false;
         if (only && (!cb || !cb.checked)) ok = false;
         el.classList.toggle("is-hidden", !ok);
@@ -2023,6 +2025,14 @@
             if (lb) lb.value = d.lb || "least_conn";
             var hub = document.getElementById("as-hub");
             if (hub) hub.checked = d.hubShare === "1";
+          }
+          var mediaSel = document.getElementById("as-media");
+          if (mediaSel) {
+            var mark = d.media || "";
+            if (mark.indexOf("transcribe") >= 0) mediaSel.value = "transcribe";
+            else if (mark.indexOf("speech") >= 0) mediaSel.value = "speech";
+            else if (mark === "") mediaSel.value = "";
+            else mediaSel.value = "chat";
           }
           document.getElementById("as-context").value = d.context || "0";
           var hint = document.getElementById("as-ctx-hint");

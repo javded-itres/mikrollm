@@ -16,7 +16,7 @@ type GenerationParam struct {
 // FallbackGenerationParams is used when the upstream model card has no parameters.
 // Source is "fallback": the gateway forwards the fields, and the provider may ignore them.
 func FallbackGenerationParams(alias, upstream string, media []string) []GenerationParam {
-	if HasMedia(media, MediaEmbed) || HasMedia(media, MediaDecision) {
+	if HasMedia(media, MediaEmbed) || HasMedia(media, MediaDecision) || HasMedia(media, MediaTranscribe) || HasMedia(media, MediaSpeech) {
 		return nil
 	}
 	id := strings.ToLower(alias + " " + upstream)
