@@ -107,6 +107,7 @@ func New(d Deps) *UI {
 			"billing":  must("templates/layout.html", "templates/billing.html"),
 			"mcp":      must("templates/layout.html", "templates/mcp.html"),
 			"agents":   must("templates/layout.html", "templates/agents.html"),
+			"communal": must("templates/layout.html", "templates/communal.html"),
 		},
 	}
 }
@@ -173,6 +174,10 @@ func (u *UI) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/model-params", u.protect(u.modelParams))
 	mux.HandleFunc("GET /admin/logs", u.protect(u.logs))
 	mux.HandleFunc("GET /admin/billing", u.protect(u.billing))
+	mux.HandleFunc("GET /admin/communal", u.protect(u.communalPage))
+	mux.HandleFunc("POST /admin/communal", u.protect(u.saveCommunal))
+	mux.HandleFunc("POST /admin/communal/{id}/block", u.protect(u.communalBlock))
+	mux.HandleFunc("POST /admin/communal/{id}/delete", u.protect(u.communalDelete))
 	mux.HandleFunc("GET /admin/security", u.protect(u.securityPage))
 	mux.HandleFunc("POST /admin/security", u.protect(u.savePolicy))
 	mux.HandleFunc("POST /admin/security/{id}/delete", u.protect(u.delPolicy))

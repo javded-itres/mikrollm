@@ -11,7 +11,7 @@ var uiText = map[string]map[string]string{
 	"ru": {
 		"nav_status": "Статус", "nav_queues": "Очереди", "nav_models": "Модели", "nav_mcp": "MCP",
 		"nav_agents": "Агенты", "nav_security": "Безопасность", "nav_keys": "Ключи", "nav_chat": "Чат",
-		"nav_api": "API", "nav_logs": "Лог", "nav_billing": "Биллинг",
+		"nav_api": "API", "nav_logs": "Лог", "nav_billing": "Биллинг", "nav_communal": "Коммунальный хаб",
 		"install": "В приложение", "logout": "Выйти",
 		"job_pull": "Скачивание", "job_refresh": "обновление страницы не прерывает скачивание",
 		"agents_title": "Агенты",
@@ -42,7 +42,7 @@ var uiText = map[string]map[string]string{
 	"en": {
 		"nav_status": "Status", "nav_queues": "Queues", "nav_models": "Models", "nav_mcp": "MCP",
 		"nav_agents": "Agents", "nav_security": "Security", "nav_keys": "Keys", "nav_chat": "Chat",
-		"nav_api": "API", "nav_logs": "Log", "nav_billing": "Billing",
+		"nav_api": "API", "nav_logs": "Log", "nav_billing": "Billing", "nav_communal": "Shared hub",
 		"install": "Install app", "logout": "Log out",
 		"job_pull": "Download", "job_refresh": "reloading the page does not stop the download",
 		"agents_title": "Agents",

@@ -6,6 +6,13 @@ GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG
 
 ## Unreleased
 
+## 0.0.19 — 2026-12-16
+
+- Admin **Communal hub**: enable registration, set the public URL and SMTP, and list users with request count, tokens, and errors. Block, unblock, or delete a user. Blocking disables that user's API key.
+- `POST /v1/communal/register` sends a confirmation link and a 20-minute code. An existing address gets a sign-in message instead of a second account. A blocked address is rejected.
+- `GET /v1/communal/confirm` confirms the address. `POST /v1/communal/claim` checks the code and returns a non-expiring key. The key can call aliases shared to the hub when it is issued. Signing in again replaces the previous key.
+- The mode stays off until an admin enables it. Without SMTP, register returns an error and does not issue a key.
+
 ## 0.0.18 — 2026-12-12
 
 - Voice: `POST /v1/audio/transcriptions` and `POST /v1/audio/speech`. The alias selects a local backend and the gateway sends `upstream_name`. Recognition is multipart up to 8 MiB. Speech streams the upstream bytes (pcm, wav, mp3). Hub does not proxy these paths. Names such as `gigaam` / `whisper` and `tts` are rejected on chat. [docs/api.md](docs/api.md)

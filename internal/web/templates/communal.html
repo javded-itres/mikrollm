@@ -1,0 +1,70 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Коммунальный хаб</h1>
+    <p class="muted">Клиент Holix Desktop запрашивает ключ по почте. Ключ бессрочный и видит модели, которые сейчас отдаются в шаринг.</p>
+  </div>
+</div>
+
+<form method="post" action="/admin/communal" class="card grid2">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="inline"><input type="checkbox" name="enabled" value="1" {{if .Settings.Enabled}}checked{{end}}> Включить коммунальный хаб</label>
+  <div>
+    <label>Публичный адрес</label>
+    <input name="public_url" value="{{.Settings.PublicURL}}" placeholder="https://hub.example">
+  </div>
+  <div>
+    <label>SMTP-сервер</label>
+    <input name="smtp_host" value="{{.Settings.SMTPHost}}" placeholder="smtp.example.com">
+  </div>
+  <div>
+    <label>Порт</label>
+    <input name="smtp_port" type="number" value="{{.Settings.SMTPPort}}" min="1">
+  </div>
+  <div>
+    <label>Пользователь SMTP</label>
+    <input name="smtp_user" value="{{.Settings.SMTPUser}}" autocomplete="off">
+  </div>
+  <div>
+    <label>Пароль SMTP</label>
+    <input name="smtp_pass" type="password" value="{{.Settings.SMTPPass}}" autocomplete="off">
+  </div>
+  <div>
+    <label>От кого</label>
+    <input name="smtp_from" value="{{.Settings.SMTPFrom}}" placeholder="holix@example.com">
+  </div>
+  <div><button type="submit">Сохранить</button></div>
+</form>
+
+<h2>Пользователи</h2>
+<table>
+  <thead>
+    <tr><th>Почта</th><th>Почта</th><th>Ключ</th><th>Запросы</th><th>Токены</th><th>Ошибки</th><th></th></tr>
+  </thead>
+  <tbody>
+  {{range .Users}}
+    <tr>
+      <td>{{.Email}}</td>
+      <td>{{if .Verified}}подтверждена{{else}}ждёт{{end}}{{if .Blocked}} · блок{{end}}</td>
+      <td><code>{{.KeyPrefix}}</code></td>
+      <td>{{.Requests}}</td>
+      <td>{{.Tokens}}</td>
+      <td>{{.Errors}}</td>
+      <td>
+        <form method="post" action="/admin/communal/{{.ID}}/block" style="display:inline">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="blocked" value="{{if .Blocked}}0{{else}}1{{end}}">
+          <button type="submit" class="ghost">{{if .Blocked}}Разблокировать{{else}}Блокировать{{end}}</button>
+        </form>
+        <form method="post" action="/admin/communal/{{.ID}}/delete" style="display:inline">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <button type="submit" class="ghost">Удалить</button>
+        </form>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="7" class="muted">Пока никого.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

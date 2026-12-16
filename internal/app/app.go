@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/javded-itres/mikrollm/internal/a2aproxy"
+	"github.com/javded-itres/mikrollm/internal/communal"
 	"github.com/javded-itres/mikrollm/internal/admin"
 	"github.com/javded-itres/mikrollm/internal/auth"
 	"github.com/javded-itres/mikrollm/internal/domain"
@@ -131,6 +132,7 @@ func New(cfg Config) (*App, error) {
 	mux.HandleFunc("POST /api/chat", px.OllamaChat)
 	mux.HandleFunc("GET /api/tags", px.OllamaTags)
 	ui.Mount(mux)
+	(&communal.Service{Store: st}).Mount(mux)
 	mcpSrv := mcp.New(mcp.Deps{
 		Store: st, Health: checker, Auth: keys, Host: hosts, Jobs: tracker, Queues: queues,
 		Version: cfg.Version,

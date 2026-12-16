@@ -132,6 +132,32 @@ CREATE TABLE IF NOT EXISTS ollama_jobs (
 	_, _ = s.DB.Exec(`ALTER TABLE admin_meta ADD COLUMN hub_caps TEXT NOT NULL DEFAULT ''`)
 	_, _ = s.DB.Exec(`ALTER TABLE admin_meta ADD COLUMN hub_mcp INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.DB.Exec(`ALTER TABLE admin_meta ADD COLUMN hub_a2a INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.DB.Exec(`
+CREATE TABLE IF NOT EXISTS communal_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  public_url TEXT NOT NULL DEFAULT '',
+  smtp_host TEXT NOT NULL DEFAULT '',
+  smtp_port INTEGER NOT NULL DEFAULT 587,
+  smtp_user TEXT NOT NULL DEFAULT '',
+  smtp_pass TEXT NOT NULL DEFAULT '',
+  smtp_from TEXT NOT NULL DEFAULT ''
+)`)
+	_, _ = s.DB.Exec(`INSERT OR IGNORE INTO communal_settings (id) VALUES (1)`)
+	_, _ = s.DB.Exec(`
+CREATE TABLE IF NOT EXISTS communal_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  verified INTEGER NOT NULL DEFAULT 0,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  confirm_token TEXT NOT NULL DEFAULT '',
+  code_hash TEXT NOT NULL DEFAULT '',
+  code_expires TEXT NOT NULL DEFAULT '',
+  key_id INTEGER NOT NULL DEFAULT 0,
+  key_prefix TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  claimed_at TEXT NOT NULL DEFAULT ''
+)`)
 	_, _ = s.DB.Exec(`ALTER TABLE request_log ADD COLUMN prompt_tokens INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.DB.Exec(`ALTER TABLE request_log ADD COLUMN completion_tokens INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.DB.Exec(`ALTER TABLE request_log ADD COLUMN cached_tokens INTEGER NOT NULL DEFAULT 0`)
