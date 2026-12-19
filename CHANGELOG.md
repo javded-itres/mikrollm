@@ -4,7 +4,9 @@
 
 GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG.ru.md).
 
-## Unreleased
+## 0.0.20 — 2026-12-24
+
+- Hub relays voice: `POST /v1/audio/transcriptions` and `POST /v1/audio/speech` now work for hub-backed aliases. The request is wrapped (`model`, content type, base64 body) and relayed to the peer node, which calls its local `/v1/audio/…` handler under the relay secret and unwraps the reply. Speech comes back as base64 (up to 6 MiB), transcriptions as JSON text.
 
 ## 0.0.19 — 2026-12-16
 
