@@ -104,7 +104,24 @@ func (s *Store) SetCommunalKey(email string, keyID int64, prefix string) error {
 }
 
 func (s *Store) CommunalUsers() ([]CommunalUser, error) {
-	rows, err := s.DB.Query(`SELECT id, email, verified, blocked, key_id, key_prefix, created_at, claimed_at FROM communal_users ORDER BY id DESC`)
+	// One statement. A second query while this cursor is open waits forever:
+	// the store keeps a single sqlite connection.
+	rows, err := s.DB.Query(`
+SELECT u.id, u.email, u.verified, u.blocked, u.key_id, u.key_prefix, u.created_at, u.claimed_at,
+       CASE WHEN u.key_prefix = '' THEN 0 ELSE COALESCE(s.requests, 0) END,
+       CASE WHEN u.key_prefix = '' THEN 0 ELSE COALESCE(s.tokens, 0) END,
+       CASE WHEN u.key_prefix = '' THEN 0 ELSE COALESCE(s.errors, 0) END
+FROM communal_users u
+LEFT JOIN (
+  SELECT key_prefix,
+         COUNT(*) AS requests,
+         COALESCE(SUM(prompt_tokens + completion_tokens), 0) AS tokens,
+         COALESCE(SUM(CASE WHEN status >= 400 THEN 1 ELSE 0 END), 0) AS errors
+  FROM request_log
+  WHERE key_prefix != ''
+  GROUP BY key_prefix
+) s ON s.key_prefix = u.key_prefix
+ORDER BY u.id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -113,15 +130,14 @@ func (s *Store) CommunalUsers() ([]CommunalUser, error) {
 	for rows.Next() {
 		var u CommunalUser
 		var ver, blocked int
-		if err := rows.Scan(&u.ID, &u.Email, &ver, &blocked, &u.KeyID, &u.KeyPrefix, &u.CreatedAt, &u.ClaimedAt); err != nil {
+		if err := rows.Scan(
+			&u.ID, &u.Email, &ver, &blocked, &u.KeyID, &u.KeyPrefix, &u.CreatedAt, &u.ClaimedAt,
+			&u.Requests, &u.Tokens, &u.Errors,
+		); err != nil {
 			return nil, err
 		}
 		u.Verified = ver == 1
 		u.Blocked = blocked == 1
-		if u.KeyPrefix != "" {
-			_ = s.DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(prompt_tokens+completion_tokens),0), COALESCE(SUM(CASE WHEN status>=400 THEN 1 ELSE 0 END),0) FROM request_log WHERE key_prefix=?`, u.KeyPrefix).
-				Scan(&u.Requests, &u.Tokens, &u.Errors)
-		}
 		out = append(out, u)
 	}
 	return out, rows.Err()

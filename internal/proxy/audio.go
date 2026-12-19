@@ -2,12 +2,15 @@ package proxy
 
 import (
 	"bytes"
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -90,7 +93,10 @@ func (p *Proxy) serveAudio(w http.ResponseWriter, r *http.Request, transcribe bo
 		return
 	}
 	if b.KindNorm() == domain.KindHub {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"message": "голос через hub не проксируется. Подключите локальный бэкенд (тип vLLM) с URL сервера речи."}})
+		start := time.Now()
+		p.health.Inc(b.ID)
+		p.forwardAudioHub(r.Context(), w, k, b, upstream, model, body, r.Header.Get("Content-Type"), transcribe, start)
+		p.health.Dec(b.ID)
 		return
 	}
 	path := "/v1/audio/speech"
@@ -261,4 +267,108 @@ func multipartReader(body []byte, contentType string) (*multipart.Reader, error)
 		return nil, errors.New("multipart boundary required")
 	}
 	return multipart.NewReader(bytes.NewReader(body), boundary), nil
+}
+
+// audioRelayResponse is what a hub peer returns for /v1/relay/{node}/audio/*.
+// Audio bytes are base64 because the hub relay path is JSON-only.
+type audioRelayResponse struct {
+	Status      int    `json:"status,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	BodyB64     string `json:"body_b64,omitempty"`
+	Error       any    `json:"error,omitempty"`
+}
+
+// forwardAudioHub relays POST /v1/audio/speech|transcriptions to a hub peer.
+// The request is wrapped as {"model": upstream, "content_type", "body_b64"};
+// the peer runs its local handler with the relay secret and answers with a
+// base64 body, which we stream back verbatim to the caller.
+func (p *Proxy) forwardAudioHub(ctx context.Context, w http.ResponseWriter, k domain.APIKey, b domain.Backend, upstream, requested string, body []byte, contentType string, transcribe bool, start time.Time) {
+	if p.hub == nil || strings.TrimSpace(p.hub.URL()) == "" {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]any{"message": "hub is not configured"}})
+		return
+	}
+	var payload []byte
+	if transcribe {
+		ct := contentType
+		if repacked, ct2, err := repackMultipartModel(body, ct, upstream); err == nil {
+			payload, contentType = repacked, ct2
+		} else {
+			payload = body
+		}
+	} else {
+		contentType = "application/json"
+		payload = rewriteModel(body, upstream)
+	}
+	wrap, _ := json.Marshal(map[string]any{
+		"model":        upstream,
+		"content_type": contentType,
+		"body_b64":     base64.StdEncoding.EncodeToString(payload),
+	})
+	u := strings.TrimRight(p.hub.URL(), "/") + "/v1/relay/" + neturl.PathEscape(b.BaseURL) + "/audio/"
+	if transcribe {
+		u += "transcriptions"
+	} else {
+		u += "speech"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(wrap))
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": map[string]any{"message": err.Error()}})
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		p.st.Log(k.Prefix, requested, b.Name, 502, time.Since(start), 0, domain.TokenUsage{})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]any{"message": err.Error()}})
+		return
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if resp.StatusCode >= 400 {
+		p.st.Log(k.Prefix, requested, b.Name, resp.StatusCode, time.Since(start), int64(len(out)), domain.TokenUsage{})
+		ct := resp.Header.Get("Content-Type")
+		if ct == "" {
+			ct = "application/json"
+		}
+		w.Header().Set("Content-Type", ct)
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(out)
+		return
+	}
+	var rr audioRelayResponse
+	ct := "application/octet-stream"
+	var audio []byte
+	if json.Unmarshal(out, &rr) == nil && (rr.BodyB64 != "" || rr.Error != nil) {
+		if rr.Error != nil {
+			code := rr.Status
+			if code == 0 {
+				code = http.StatusBadGateway
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(code)
+			errj, _ := json.Marshal(map[string]any{"error": rr.Error})
+			_, _ = w.Write(errj)
+			p.st.Log(k.Prefix, requested, b.Name, code, time.Since(start), int64(len(errj)), domain.TokenUsage{})
+			return
+		}
+		audio, err = base64.StdEncoding.DecodeString(rr.BodyB64)
+		if err != nil {
+			p.st.Log(k.Prefix, requested, b.Name, 502, time.Since(start), 0, domain.TokenUsage{})
+			writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]any{"message": "bad audio relay body"}})
+			return
+		}
+		if rr.ContentType != "" {
+			ct = rr.ContentType
+		}
+	} else {
+		// Peer answered with the raw audio body (no wrapper).
+		audio = out
+		if respct := resp.Header.Get("Content-Type"); respct != "" {
+			ct = respct
+		}
+	}
+	w.Header().Set("Content-Type", ct)
+	w.WriteHeader(http.StatusOK)
+	n, _ := w.Write(audio)
+	p.st.Log(k.Prefix, requested, b.Name, http.StatusOK, time.Since(start), int64(n), domain.TokenUsage{})
 }

@@ -475,6 +475,84 @@ func (c *Client) pullOnce(ctx context.Context, cfg Settings) error {
 	return nil
 }
 
+// runAudio executes hub audio jobs (speech/transcription) on the local
+// handler. The job body is the sender's wrapper {"model": upstream,
+// "content_type", "body_b64"}; the relay secret admits the call without an
+// sk- key, and the answer (JSON text or audio bytes) goes back via Result.
+func (c *Client) runAudio(cfg Settings, job Job) {
+	if !cfg.Enabled {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 404, Body: []byte(`{"error":{"message":"alias not shared"}}`)})
+		return
+	}
+	if !c.aliasShared(job.Alias) {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 404, Body: []byte(`{"error":{"message":"alias not shared"}}`)})
+		return
+	}
+	if c.Handler == nil {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 503, Body: []byte(`{"error":"no handler"}`)})
+		return
+	}
+	if !cfg.Schedule.SharingAt(time.Now()) {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 503, Body: []byte(`{"error":{"message":"sharing window closed"}}`)})
+		return
+	}
+	var wrap struct {
+		ContentType string `json:"content_type"`
+		BodyB64     string `json:"body_b64"`
+	}
+	if json.Unmarshal(job.Body, &wrap) != nil || wrap.BodyB64 == "" {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 400, Body: []byte(`{"error":{"message":"bad audio relay body"}}`)})
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(wrap.BodyB64)
+	if err != nil || len(raw) == 0 {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 400, Body: []byte(`{"error":{"message":"bad audio relay body"}}`)})
+		return
+	}
+	c.acquire("audio")
+	defer c.release("audio")
+	path := "/v1/audio/speech"
+	if job.Kind == "audio_transcribe" {
+		path = "/v1/audio/transcriptions"
+	}
+	req, err := http.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
+	if err != nil {
+		c.postResult(cfg, Result{JobID: job.ID, Status: 500, Body: []byte(`{"error":"bad audio relay"}`)})
+		return
+	}
+	req.RemoteAddr = "127.0.0.1:1"
+	req.Header.Set("Content-Type", wrap.ContentType)
+	if wrap.ContentType == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.RelaySecret != "" {
+		req.Header.Set(RelayHeader, c.RelaySecret)
+	}
+	rec := newRecorder()
+	c.Handler.ServeHTTP(rec, req)
+	ct := rec.h.Get("Content-Type")
+	res := Result{JobID: job.ID, Status: rec.code, ContentType: ct}
+	if rec.code == 0 {
+		rec.code = 200
+	}
+	res.Status = rec.code
+	body := rec.buf.Bytes()
+	if body != nil && !json.Valid(bytes.TrimSpace(body)) {
+		if len(body) > maxHubBinary {
+			c.postResult(cfg, Result{JobID: job.ID, Status: 413, Body: []byte(`{"error":{"message":"hub media too large (6 MiB)"}}`)})
+			return
+		}
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		res.ContentType = ct
+		res.B64 = base64.StdEncoding.EncodeToString(body)
+	} else {
+		res.Body = body
+	}
+	c.postResult(cfg, res)
+}
+
 func (c *Client) runJob(cfg Settings, job Job) {
 	switch job.Kind {
 	case "mcp":
@@ -482,6 +560,9 @@ func (c *Client) runJob(cfg Settings, job Job) {
 		return
 	case "a2a":
 		c.runA2A(cfg, job)
+		return
+	case "audio_speech", "audio_transcribe":
+		c.runAudio(cfg, job)
 		return
 	}
 	if c.Handler == nil {

@@ -5,7 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"html"
+	"html/template"
 	"net"
 	"net/http"
 	"net/smtp"
@@ -76,13 +76,66 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 func (s *Service) confirm(w http.ResponseWriter, r *http.Request) {
 	email, err := s.Store.ConfirmCommunalEmail(r.URL.Query().Get("token"))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err != nil || email == "" {
+	page := confirmPage{OK: err == nil && email != "", Email: email}
+	if !page.OK {
 		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte("<p>Ссылка недействительна или уже использована.</p>"))
-		return
 	}
-	_, _ = w.Write([]byte("<p>Почта " + html.EscapeString(email) + " подтверждена. Введите код из письма в Holix Desktop.</p>"))
+	_ = confirmHTML.Execute(w, page)
 }
+
+type confirmPage struct {
+	OK    bool
+	Email string
+}
+
+var confirmHTML = template.Must(template.New("confirm").Parse(`<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MikroLLM Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#16181d; --paper:#1e222a; --ink:#ece7dc; --mute:#8a8478; --line:#2c313c; --led:#f0b429; --patina:#6aa8b8; --bad:#d46a6a; --ok:#7cbc7a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; }
+  a { color: var(--patina); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .shell { max-width: 1080px; margin: 0 auto; padding: 1.4rem 1.2rem 4rem; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line); margin-bottom: 1.4rem; }
+  .mark { font-family: "IBM Plex Serif", Georgia, serif; font-size: 1.35rem; font-weight: 600; color: var(--ink); letter-spacing: -.02em; }
+  .nav { display: flex; gap: 1rem; color: var(--mute); font-size: .92rem; }
+  h1 { font-family: "IBM Plex Serif", Georgia, serif; font-weight: 600; font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 .4rem; letter-spacing: -.03em; }
+  .lede { color: var(--mute); max-width: 40rem; margin: 0 0 1.4rem; }
+  .card { max-width: 40rem; background: var(--paper); border: 1px solid var(--line); padding: 1.1rem 1.2rem; }
+  .led { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--ok); margin-right: .45rem; box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 50%, transparent); vertical-align: middle; }
+  .card.bad .led { background: var(--bad); box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 45%, transparent); }
+  .mail { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; color: var(--ink); }
+  .next { margin: .8rem 0 0; color: var(--mute); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <a class="mark" href="/">MikroLLM Hub</a>
+    <nav class="nav"><a href="/">Каталог</a><a href="/join">Подключение</a></nav>
+  </header>
+  {{if .OK}}
+  <h1>Почта подтверждена</h1>
+  <p class="lede">Адрес принят. Вернитесь в Holix Desktop и введите код из письма.</p>
+  <div class="card"><span class="led"></span><span class="mail">{{.Email}}</span><p class="next">Код действует 20 минут. После ввода клиент запишет бессрочный ключ.</p></div>
+  {{else}}
+  <h1>Ссылка недействительна</h1>
+  <p class="lede">Подтверждение уже использовано или срок ссылки истёк. Запросите письмо ещё раз в Holix Desktop.</p>
+  <div class="card bad"><span class="led"></span>Код не был подтверждён.</div>
+  {{end}}
+</div>
+</body>
+</html>
+`))
 
 func (s *Service) claim(w http.ResponseWriter, r *http.Request) {
 	cfg, err := s.Store.CommunalSettings()
