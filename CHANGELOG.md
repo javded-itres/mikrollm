@@ -4,6 +4,10 @@
 
 GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG.ru.md).
 
+## 0.0.21 — 2026-12-28
+
+- A hub member sends its node token as `Authorization` on relay (chat, audio, MCP, and A2A). The hub uses that bearer for the share cap. Membership off, or an empty token, sends no `Authorization`.
+
 ## 0.0.20 — 2026-12-24
 
 - Hub relays voice: `POST /v1/audio/transcriptions` and `POST /v1/audio/speech` now work for hub-backed aliases. The request is wrapped (`model`, content type, base64 body) and relayed to the peer node, which calls its local `/v1/audio/…` handler under the relay secret and unwraps the reply. Speech comes back as base64 (up to 6 MiB), transcriptions as JSON text.
