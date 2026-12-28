@@ -876,6 +876,19 @@ func hubRelaySuffix(path string) string {
 	}
 }
 
+func (p *Proxy) setHubAuth(req *http.Request) {
+	if p == nil || p.hub == nil || req == nil {
+		return
+	}
+	src, ok := p.hub.(interface{ Token() string })
+	if !ok {
+		return
+	}
+	if tok := strings.TrimSpace(src.Token()); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+}
+
 func (p *Proxy) forwardHub(ctx context.Context, w http.ResponseWriter, k domain.APIKey, b domain.Backend, upstream, requested string, body []byte, start time.Time, path string) (int, error) {
 	if p.hub == nil || strings.TrimSpace(p.hub.URL()) == "" {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]any{"message": "hub is not configured"}})
@@ -902,6 +915,7 @@ func (p *Proxy) forwardHub(ctx context.Context, w http.ResponseWriter, k domain.
 		return 500, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	p.setHubAuth(req)
 	resp, err := p.client.Do(req)
 	if err != nil {
 		p.st.Log(k.Prefix, requested, b.Name, 502, time.Since(start), 0, domain.TokenUsage{})

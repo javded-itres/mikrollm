@@ -316,6 +316,7 @@ func (p *Proxy) forwardAudioHub(ctx context.Context, w http.ResponseWriter, k do
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	p.setHubAuth(req)
 	resp, err := p.client.Do(req)
 	if err != nil {
 		p.st.Log(k.Prefix, requested, b.Name, 502, time.Since(start), 0, domain.TokenUsage{})

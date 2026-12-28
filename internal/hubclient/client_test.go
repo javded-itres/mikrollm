@@ -518,3 +518,15 @@ func TestCollapseChatSSE(t *testing.T) {
 		t.Fatalf("content=%q reasoning=%q", c, r)
 	}
 }
+
+func TestClientToken(t *testing.T) {
+	st := &memStore{cfg: Settings{Enabled: false, Token: "secret"}}
+	c := New(st, nil, ":4000")
+	if c.Token() != "" {
+		t.Fatal("disabled membership leaked a token")
+	}
+	st.cfg.Enabled = true
+	if c.Token() != "secret" {
+		t.Fatalf("token %q", c.Token())
+	}
+}

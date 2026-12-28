@@ -88,6 +88,18 @@ func (c *Client) URL() string {
 	return c.HubURL
 }
 
+// Token is the node bearer for relay. Empty when hub membership is off.
+func (c *Client) Token() string {
+	if c == nil || c.Store == nil {
+		return ""
+	}
+	cfg, err := c.Store.HubSettings()
+	if err != nil || !cfg.Enabled {
+		return ""
+	}
+	return strings.TrimSpace(cfg.Token)
+}
+
 func (c *Client) Kick() {
 	if c == nil || c.wake == nil {
 		return

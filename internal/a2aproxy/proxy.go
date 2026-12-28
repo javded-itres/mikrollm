@@ -161,6 +161,9 @@ func (p *Proxy) remote(w http.ResponseWriter, r *http.Request, node, name, rest 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
+	if tok := strings.TrimSpace(cfg.Token); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 	resp, err := p.client.Do(req)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "hub relay")

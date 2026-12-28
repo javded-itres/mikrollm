@@ -56,6 +56,8 @@ While the box is on, the gateway keeps a reserved alias **`auto`**, and it is ch
 
 Uncheck the box to leave. Models from other nodes disappear from the list and from chat. The **node id is kept**; enable again to reuse the same registration, then connect neighbor models again.
 
+The hub deletes a node that has been silent for more than a week. **Operator → Nodes** can still delete any node by hand. **Settings** has **Cap nodes that share nothing** (`share_gate`, off by default). When it is on, a node with no shared models gets at most `guest_daily` requests per UTC day (default 50). Any shared model removes the cap. The gateway sends its node token as `Authorization` on relay. An older binary does not, so the hub counts it as a guest by IP.
+
 Compiled URL: `https://hub.mikrollm.ru`. Private hub:
 
 ```bash
