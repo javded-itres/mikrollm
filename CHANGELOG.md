@@ -4,6 +4,11 @@
 
 GitHub Releases use this English file. Russian copy: [CHANGELOG.ru.md](CHANGELOG.ru.md).
 
+## 0.0.22 — 2026-12-30
+
+- The hub network card accepts a pairing code from the hub account. Leaving the field empty does not unpair the node.
+- The same card has a quiet link to the Telegram channel.
+
 ## 0.0.21 — 2026-12-28
 
 - A hub member sends its node token as `Authorization` on relay (chat, audio, MCP, and A2A). The hub uses that bearer for the share cap. Membership off, or an empty token, sends no `Authorization`.
