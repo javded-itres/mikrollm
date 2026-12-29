@@ -25,6 +25,7 @@ type HubClient interface {
 	Status() (state, err string)
 	URL() string
 	Kick()
+	RememberPair(code string)
 	RefreshCatalog()
 	Peers() (selfID string, peers []domain.HubPeer)
 }
@@ -389,6 +390,9 @@ func (u *UI) saveHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.hub != nil {
+		if code := strings.TrimSpace(r.FormValue("pair_code")); code != "" {
+			u.hub.RememberPair(code)
+		}
 		u.hub.Kick()
 	}
 	http.Redirect(w, r, "/admin?ok=hub_saved", http.StatusFound)

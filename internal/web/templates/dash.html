@@ -92,6 +92,11 @@
       <input type="checkbox" name="enabled" value="1" data-reveal="#hub-extra" {{if .HubEnabled}}checked{{end}}>
       Участник hub сети
     </label>
+    <div class="span2">
+      <label>Код из кабинета hub</label>
+      <input name="pair_code" value="" placeholder="ABCD-EFGH" maxlength="11" autocomplete="off" spellcheck="false">
+      <p class="muted small" style="margin:.25rem 0 0">Код показывает кабинет hub.mikrollm.ru после входа. Пустое поле не отвязывает узел.</p>
+    </div>
     <div class="span2" id="hub-extra" {{if not .HubEnabled}}hidden{{end}}>
       <label class="inline">
         <input type="checkbox" name="share_mcp" value="1" {{if .HubShareMCP}}checked{{end}}>

@@ -47,16 +47,46 @@ type Client struct {
 	HTTP        *http.Client
 	RelaySecret string
 
-	wake   chan struct{}
-	mu     sync.Mutex
-	status string
-	err    string
-	runMu  sync.Mutex
-	runN   map[string]int
-	runCV  *sync.Cond
-	catMu  sync.Mutex
-	cat    Catalog
-	selfID string
+	wake     chan struct{}
+	mu       sync.Mutex
+	status   string
+	err      string
+	runMu    sync.Mutex
+	runN     map[string]int
+	runCV    *sync.Cond
+	catMu    sync.Mutex
+	cat      Catalog
+	selfID   string
+	pairCode string
+}
+
+func (c *Client) RememberPair(code string) {
+	if c == nil {
+		return
+	}
+	code = strings.ToUpper(strings.TrimSpace(code))
+	code = strings.ReplaceAll(code, " ", "")
+	c.mu.Lock()
+	c.pairCode = code
+	c.mu.Unlock()
+}
+
+func (c *Client) takePair() string {
+	if c == nil {
+		return ""
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.pairCode
+}
+
+func (c *Client) clearPair() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.pairCode = ""
+	c.mu.Unlock()
 }
 
 func HubURL() string {
@@ -135,6 +165,13 @@ func (c *Client) Loop(ctx context.Context) {
 			_ = c.Store.DeleteHubAuto()
 			c.sleep(ctx, 5*time.Second)
 			continue
+		}
+		if cfg.Token != "" && c.takePair() != "" {
+			if err := c.bindPair(cfg); err != nil {
+				c.set("error", err.Error())
+				c.sleep(ctx, 8*time.Second)
+				continue
+			}
 		}
 		if cfg.Token == "" {
 			if err := c.register(cfg); err != nil {
@@ -354,7 +391,8 @@ func (c *Client) register(cfg Settings) error {
 	if name == "" {
 		name = "mikrollm"
 	}
-	body, _ := json.Marshal(RegisterReq{Name: name})
+	code := c.takePair()
+	body, _ := json.Marshal(RegisterReq{Name: name, PairCode: code})
 	req, err := http.NewRequest(http.MethodPost, c.HubURL+"/v1/register", bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -366,6 +404,9 @@ func (c *Client) register(cfg Settings) error {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode == http.StatusBadRequest && code != "" {
+		c.clearPair()
+	}
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("hub register %s: %s", resp.Status, raw)
 	}
@@ -377,7 +418,39 @@ func (c *Client) register(cfg Settings) error {
 		return fmt.Errorf("hub register: empty token")
 	}
 	cfg.NodeID, cfg.Token = rs.NodeID, rs.Token
+	c.clearPair()
 	return c.Store.SetHubSettings(cfg)
+}
+
+func (c *Client) bindPair(cfg Settings) error {
+	name := cfg.Name
+	if name == "" {
+		name = "mikrollm"
+	}
+	code := c.takePair()
+	body, _ := json.Marshal(RegisterReq{Name: name, PairCode: code})
+	req, err := http.NewRequest(http.MethodPost, c.HubURL+"/v1/register", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if cfg.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.Token)
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusConflict {
+		c.clearPair()
+	}
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("hub pair %s: %s", resp.Status, raw)
+	}
+	c.clearPair()
+	return nil
 }
 
 func (c *Client) announce(cfg Settings) error {

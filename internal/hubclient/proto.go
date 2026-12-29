@@ -23,13 +23,15 @@ type Alias struct {
 }
 
 type RegisterReq struct {
-	Name string `json:"name"`
+	Name     string `json:"name"`
+	PairCode string `json:"pair_code,omitempty"`
 }
 
 type RegisterRes struct {
 	NodeID string `json:"node_id"`
 	Token  string `json:"token"`
 	Hub    string `json:"hub"`
+	Paired bool   `json:"paired,omitempty"`
 }
 
 type ShareSchedule struct {
